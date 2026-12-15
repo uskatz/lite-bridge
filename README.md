@@ -6,47 +6,14 @@ This is an independent English fork of [hongmono/lite-bridge](https://github.com
 
 Open [English builds](https://github.com/uskatz/lite-bridge/actions/workflows/english.yml), select a successful run and download the artifact for your platform while signed in. Extract the ZIP. Open the Mac DMG, run the Windows EXE, or transfer the APK to your Android phone. These are test builds. The Windows executable is unsigned, the Mac build is signed locally, and the APK uses a temporary debug key. Android may require removing a previous build before installation, which deletes its local settings. There is no iPhone app.
 
-**Before connecting**, limit hub access to trusted devices. With default enrollment, any device that can reach the hub can join and receive copied text and codes. See [Security & privacy](#security--privacy).
+## Home Mac setup
 
-## Quick start: run the hub on your Mac
+1. Install Tailscale on each device. Sign in to the same private network. Limit access to TCP and UDP 18420 to your own devices.
+2. On an Apple Silicon home Mac, copy **LiteBridge Hub** from the new DMG into Applications. Quit any old hub before opening it. The **LB Hub** menu shows the address. It starts at login and waits for Tailscale. The Mac can turn its display off. Keep it powered, signed in and awake with the lid open.
+3. On any Mac that needs to sync, install **LiteBridge English**. Windows and Android only need their client. Enter the home hub address, then approve that specific request on the home Mac within one minute. Check the requesting IP in Tailscale. Deny unexpected prompts. Already registered devices on that hub keep their access. Retire any old hub and review its registered devices.
+4. Use **Pause sync** or **Resume sync** on the device you want to pause. Desktop clients start unpaused on launch. Android resumes after reboot and has a Quick Settings tile. Pause blocks sync on that device. It does not erase information already delivered. Android notification access is needed for automatic code copying. Verification codes are hidden in LiteBridge notifications. Original message previews are controlled by your phone.
 
-The shortest setup runs the hub and the Mac app on the same Mac. The phone joins over Tailscale, so it works on Wi-Fi or mobile data. Plan on about 15 minutes.
-
-You need:
-
-- Tailscale on the Mac and on the phone, signed in to the same tailnet.
-- [Bun](https://bun.sh) 1.3 or later on the Mac (`brew install oven-sh/bun/bun`).
-- macOS 14 or later, Android 13 or later.
-
-1. Find the Mac's Tailscale IP: `tailscale ip -4`, or copy it from the Tailscale menu bar item. It looks like `100.x.y.z`.
-2. Start the hub, bound to that address only:
-
-   ```sh
-   git clone https://github.com/uskatz/lite-bridge.git
-   cd lite-bridge/hub
-   LITEBRIDGE_HOST=100.x.y.z LITEBRIDGE_DATA_DIR=~/.lite-bridge bun src/main.ts serve
-   ```
-
-   It prints something like:
-
-   ```
-   lite-bridge hub listening on https://100.x.y.z:18420 with 0 device(s); config /Users/you/.lite-bridge/config.json
-   certificate fingerprint 59f874d0…
-   devices join by entering this hub's address in their app
-   ```
-
-   The hub uses port 18420 for TCP (HTTPS and WebSocket) and UDP (mouse movement during phone control). It makes its own TLS certificate on first start, so you need no domain or CA.
-3. Install the Mac app: download `LiteBridge-<version>.dmg` from [English builds](https://github.com/uskatz/lite-bridge/actions/workflows/english.yml), drag it to Applications and open it. Enter `100.x.y.z` as the hub address and press **Connect**. The port defaults to 18420.
-4. Install the Android app: on the phone, download `LiteBridge-<version>.apk` from the same release and allow installing from unknown sources. Enter the same `100.x.y.z` and press **Connect**. The status line changes to something like "Connected: MacBook Pro".
-5. In the Android app's **Setup checklist** card, tap **Set up** on each item from the top down. Each button opens the system screen it needs. OTP auto-copy needs notification access. Phone control and copy-to-send need [Shizuku](#shizuku-optional).
-
-Devices join by entering the hub address. The hub issues each one a token, and the app stores it. To keep the hub running across logins, see [Run the hub at login](#run-the-hub-at-login-mac).
-
-Limits of this setup:
-
-- **The phone only reaches the hub while the Mac is awake** and the hub is running.
-- **Tailscale must be up before the hub starts**, because the hub binds to the Tailscale IP. With the launch agent below, launchd keeps restarting the hub until the address exists.
-- Release assets contain the apps only. The hub runs from source with Bun or from a binary you build (`bun run build`).
+The bundled hub needs no separate Bun install. A command-line hub without a local approval helper rejects all new app enrollments. Use the menu bar app for pairing. The Mac client and the hub are separate apps. Install the hub on one Mac only.
 
 ## Security & privacy
 
@@ -80,7 +47,7 @@ The hub is the only server involved, and you run it. LiteBridge has no account o
 **Exposure**
 
 - **Keep the hub on your tailnet.** Bind it to the Tailscale IP (`LITEBRIDGE_HOST=100.x.y.z`, or `LITEBRIDGE_BIND` with Docker). Never bind it to a public interface.
-- **Enrollment is open by default.** Any device that can reach the hub's port can enroll. An enrolled device receives your clipboard and codes, can remove other devices, and can start controlling a phone that has Shizuku running; the phone shows an ongoing "being controlled" notification but does not ask for confirmation. If your tailnet is shared, restrict the port with Tailscale ACLs, or run with `LITEBRIDGE_ENROLLMENT=closed` and add devices from the CLI. Every connected device shows a banner when a new device joins, and you can remove devices from any app's settings.
+- **Enrollment requires approval.** Every approved device may receive clipboard data, remove other devices and control phones running Shizuku. Approve only trusted devices.
 
 **Retention**
 
@@ -147,7 +114,7 @@ Check the hub with `curl -k https://100.x.y.z:18420/health`. It answers `{"ok":t
 | `LITEBRIDGE_HOST` | `127.0.0.1` | Address to listen on. Use the Tailscale IP so other devices can connect |
 | `LITEBRIDGE_PORT` | `18420` | Port, for both TCP (HTTPS, WSS) and UDP (mouse movement during phone control) |
 | `LITEBRIDGE_DATA_DIR` | `./data` | Where `config.json`, the certificate and files in transit live |
-| `LITEBRIDGE_ENROLLMENT` | `open` | `closed` stops new devices from enrolling through the app; add them with the CLI |
+| `LITEBRIDGE_ENROLLMENT` | Set to `closed` to disable pairing even with a local approval helper. |
 | `LITEBRIDGE_BIND` | `127.0.0.1` | Docker Compose only: host IP to publish the port on |
 
 On a cloud VM, also block port 18420 (TCP and UDP) on the public interface in the firewall.
