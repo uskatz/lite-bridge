@@ -51,7 +51,7 @@ enum EnrollError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .closed: "The hub is closed to new devices (LITEBRIDGE_ENROLLMENT=closed)."
+        case .closed: "Device not approved. Connect again and approve on your home Mac."
         case .outdated(let hub): "Hub protocol \(hub) differs from app protocol \(protocolVersion). Update both."
         case .http(let status): "Registration denied (HTTP \(status))."
         case .unreachable(let reason): "Can’t connect. Check Tailscale and the hub address.\n\(reason)"
@@ -67,7 +67,7 @@ func enroll(at address: HubAddress, label: String) async throws -> HubLink {
     let trust = HubTrust(pinned: nil)
     let session = trust.session()
     defer { session.finishTasksAndInvalidate() }
-    var request = URLRequest(url: address.url("v1/enroll"), timeoutInterval: 15)
+    var request = URLRequest(url: address.url("v1/enroll"), timeoutInterval: 75)
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.httpBody = try JSONEncoder().encode(Body(label: label))

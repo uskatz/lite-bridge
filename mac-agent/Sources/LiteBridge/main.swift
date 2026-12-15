@@ -7,7 +7,7 @@ import UserNotifications
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let statusLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-    private let pauseItem = NSMenuItem(title: "Pause clipboard sharing", action: #selector(togglePause), keyEquivalent: "")
+    private let pauseItem = NSMenuItem(title: "Pause sync", action: #selector(togglePause), keyEquivalent: "")
     /// One item per phone online, or a single "end control" item; rebuilt each time the menu opens.
     private var controlItems: [NSMenuItem] = []
     private let updateItem = NSMenuItem(title: "", action: #selector(installUpdate), keyEquivalent: "")
@@ -155,7 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     @objc private func togglePause() {
         bridge.paused.toggle()
-        pauseItem.state = bridge.paused ? .on : .off
+        pauseItem.title = bridge.paused ? "Resume sync" : "Pause sync"
     }
 
     @objc private func openSettings() {
@@ -222,7 +222,7 @@ if CommandLine.arguments.count >= 3, CommandLine.arguments[1] == "--enroll" {
         do {
             guard let address = HubAddress(arguments[2]) else { throw EnrollInputError.address }
             let link = try await enroll(at: address, label: arguments.count > 3 ? arguments[3] : Bridge.defaultName)
-            Settings.link = link
+            try Settings.saveLink(link)
             print("enrolled as \(link.deviceID), certificate \(link.fingerprint)")
             exit(0)
         } catch {

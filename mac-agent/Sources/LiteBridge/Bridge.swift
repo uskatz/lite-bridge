@@ -240,7 +240,7 @@ final class Bridge {
         guard let address = HubAddress(text) else { throw EnrollInputError.address }
         let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let link = try await LiteBridge.enroll(at: address, label: label.isEmpty ? Self.defaultName : label)
-        Settings.link = link
+        try Settings.saveLink(link)
         self.link = link
         hub.configure(link)
     }
@@ -248,7 +248,10 @@ final class Bridge {
     /// Leaves the hub: removes this device there when connected, then forgets the token here.
     func forgetHub() {
         guard let id = link?.deviceID else { return }
-        Settings.link = nil
+        do { try Settings.saveLink(nil) } catch {
+            NSAlert(error: error).runModal()
+            return
+        }
         link = nil
         hub.send(encodeRemove(deviceID: id)) { [hub] in hub.configure(nil) }
     }

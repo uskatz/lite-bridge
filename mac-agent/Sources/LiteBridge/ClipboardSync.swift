@@ -20,7 +20,16 @@ final class ClipboardSync {
         NSPasteboard.PasteboardType("org.nspasteboard.TransientType"),
     ]
 
-    var paused = false
+    private var transfers: [UUID: Task<Void, Never>] = [:]
+    var paused = false {
+        didSet {
+            lastChangeCount = pasteboard.changeCount
+            if paused {
+                for task in transfers.values { task.cancel() }
+                transfers.removeAll()
+            }
+        }
+    }
     var features = Features()
     private let pasteboard = NSPasteboard.general
     private let hub: HubClient
@@ -97,17 +106,22 @@ final class ClipboardSync {
 
     /// Zipping and hashing run off the main thread; the repeat check and the offer go back on it.
     private func sendFile(_ prepare: @escaping @Sendable () throws -> PreparedFile) {
-        Task {
+        let transferID = UUID()
+        transfers[transferID] = Task {
+            defer { transfers[transferID] = nil }
+            guard !paused, !Task.isCancelled else { return }
             do {
                 let file = try await Task.detached(operation: prepare).value
-                guard !lastSynced.isSame(file.sha256) else { return }
+                guard !paused, !Task.isCancelled, !lastSynced.isSame(file.sha256) else { return }
                 lastSynced.note(file.sha256)
                 let id = UUID().uuidString.lowercased()
                 guard let request = hub.request(path: "v1/files/\(id)") else { return }
                 try await FileTransfer.upload(file, as: id, request: request, session: hub.session)
+                guard !paused, !Task.isCancelled else { return }
                 let offer = FileOffer(id: id, sha256: file.sha256, filename: file.filename, mimeType: file.mimeType, size: file.size)
                 hub.send(encodeFileOffer(offer))
             } catch {
+                guard !Task.isCancelled else { return }
                 lastSynced.forget()
                 notify("Couldn’t send file", error.localizedDescription)
             }
@@ -120,15 +134,19 @@ final class ClipboardSync {
         pasteboard.clearContents()
         pasteboard.setString(clip.text, forType: .string)
         lastChangeCount = pasteboard.changeCount
-        notify("Text copied from \(senderLabel)", Self.preview(clip.text))
+        notify("Text copied from \(senderLabel)", "Clipboard updated")
     }
 
     func apply(_ offer: FileOffer, senderLabel: String) {
         guard !paused, features.files, let request = hub.request(path: "v1/files/\(offer.id)") else { return }
         let session = hub.session
-        Task {
+        let transferID = UUID()
+        transfers[transferID] = Task {
+            defer { transfers[transferID] = nil }
+            guard !paused, !Task.isCancelled else { return }
             do {
                 let url = try await FileTransfer.download(offer, request: request, session: session)
+                guard !paused, !Task.isCancelled else { return }
                 if UTType(mimeType: offer.mimeType)?.conforms(to: .image) == true {
                     write(fileAt: url, mimeType: offer.mimeType, hash: offer.sha256)
                     notify("Image copied from \(senderLabel)", offer.safeFilename)
@@ -138,6 +156,7 @@ final class ClipboardSync {
                 }
                 Task.detached { FileTransfer.prune() }
             } catch {
+                guard !Task.isCancelled else { return }
                 notify("Couldn’t receive file", "\(offer.safeFilename): \(error.localizedDescription)")
             }
         }
@@ -160,19 +179,15 @@ final class ClipboardSync {
     }
 
     /// One line, cut short, so a long clip does not fill the banner.
-    private static func preview(_ text: String) -> String {
-        let line = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
-        return line.count > 80 ? line.prefix(80) + "…" : line
-    }
-
     func apply(_ otp: OtpDetected, senderLabel: String) {
-        guard features.otp else { return }
+        guard !paused, features.otp else { return }
         lastSynced.note(sha256(otp.code))
         pasteboard.clearContents()
         pasteboard.setString(otp.code, forType: .string)
+        pasteboard.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
         let changeCount = pasteboard.changeCount
         lastChangeCount = changeCount
-        notify("Copied code \(otp.code) from \(senderLabel)", "Clears in \(Int(Self.otpLifetime)) seconds if unchanged.")
+        notify("Verification code copied", "Clears in \(Int(Self.otpLifetime)) seconds if unchanged.")
         otpClearTimer?.invalidate()
         otpClearTimer = Timer.scheduledTimer(withTimeInterval: Self.otpLifetime, repeats: false) { [weak self] _ in
             Task { @MainActor in

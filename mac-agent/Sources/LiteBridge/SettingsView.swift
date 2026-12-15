@@ -379,7 +379,7 @@ private struct EnrollPage: View {
     @Bindable var form: SettingsForm
 
     var body: some View {
-        Card("Hub connection", footer: "Enter the Tailscale address of the device running the hub. The default port is 18420. The hub issues a device token automatically.") {
+        Card("Hub connection", footer: "Enter the Tailscale address of the device running the hub. The default port is 18420. Approve this device on the home Mac within one minute.") {
             Row("Hub address") {
                 TextField("", text: $form.address, prompt: Text("100.x.y.z or hub.tailnet.ts.net"))
                     .textFieldStyle(.roundedBorder)

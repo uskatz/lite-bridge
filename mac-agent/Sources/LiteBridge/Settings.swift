@@ -28,12 +28,31 @@ enum Settings {
     private static let addressKey = "hubAddress"
 
     static var link: HubLink? {
-        get { keychainData(linkAccount).flatMap { try? JSONDecoder().decode(HubLink.self, from: $0) } }
-        set {
-            setKeychainData(linkAccount, newValue.map { try! JSONEncoder().encode($0) })
-            setKeychainData("device-token", nil)
-            if let newValue { UserDefaults.standard.set(newValue.address.display, forKey: addressKey) }
+        keychainData(linkAccount).flatMap { try? JSONDecoder().decode(HubLink.self, from: $0) }
+    }
+
+    static func saveLink(_ link: HubLink?) throws {
+        let query = baseQuery(linkAccount) as CFDictionary
+        var status: OSStatus
+        if let link {
+            let data = try JSONEncoder().encode(link)
+            // Preserve the old token and its access controls if the update is denied.
+            status = SecItemUpdate(query, [kSecValueData as String: data] as CFDictionary)
+            if status == errSecItemNotFound {
+                var attributes = baseQuery(linkAccount)
+                attributes[kSecValueData as String] = data
+                attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+                status = SecItemAdd(attributes as CFDictionary, nil)
+            }
+        } else {
+            status = SecItemDelete(query)
+            if status == errSecItemNotFound { status = errSecSuccess }
         }
+        guard status == errSecSuccess else {
+            throw NSError(domain: NSOSStatusErrorDomain, code: Int(status),
+                          userInfo: [NSLocalizedDescriptionKey: "Could not update the LiteBridge Keychain entry. Check Keychain access."])
+        }
+        if let link { UserDefaults.standard.set(link.address.display, forKey: addressKey) }
     }
 
     static var lastAddress: String? { UserDefaults.standard.string(forKey: addressKey) }
@@ -73,15 +92,6 @@ enum Settings {
         var item: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess else { return nil }
         return item as? Data
-    }
-
-    private static func setKeychainData(_ account: String, _ data: Data?) {
-        SecItemDelete(baseQuery(account) as CFDictionary)
-        guard let data else { return }
-        var attributes = baseQuery(account)
-        attributes[kSecValueData as String] = data
-        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        SecItemAdd(attributes as CFDictionary, nil)
     }
 
     private static func baseQuery(_ account: String) -> [String: Any] {
