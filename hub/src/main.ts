@@ -14,7 +14,7 @@ Environment:
   LITEBRIDGE_HOST      bind address (default 127.0.0.1)
   LITEBRIDGE_PORT      port (default 18420)
   LITEBRIDGE_DATA_DIR  directory holding config.json and the TLS certificate (default ./data)
-  LITEBRIDGE_ENROLLMENT  "open" (default): any device that reaches the hub may join; "closed": only device add
+  LITEBRIDGE_APPROVER  Local approval program. Without it enrollment is closed.
 `;
 
 function option(args: string[], name: string) {
@@ -31,12 +31,26 @@ function main(argv: string[]) {
     const hostname = process.env.LITEBRIDGE_HOST ?? "127.0.0.1";
     const port = Number(process.env.LITEBRIDGE_PORT ?? 18420);
     const tls = loadOrCreateTls(dataDir);
-    const openEnrollment = process.env.LITEBRIDGE_ENROLLMENT !== "closed";
-    const hub = startHub({ hostname, port, store, tls, openEnrollment });
+    const helper = process.env.LITEBRIDGE_ENROLLMENT === "closed" ? undefined : process.env.LITEBRIDGE_APPROVER;
+    const approve = helper ? async (label: string, platform: string, peer: string, signal: AbortSignal) => {
+      if (signal.aborted) return false;
+      const child = Bun.spawn([helper, platform, peer, label], { stdin: "ignore", stdout: "ignore", stderr: "inherit" });
+      let expired = false;
+      const stop = () => { expired = true; child.kill(9); };
+      const timeout = setTimeout(stop, 60_000);
+      signal.addEventListener("abort", stop, { once: true });
+      try {
+        return (await child.exited) === 0 && !expired && !signal.aborted;
+      } finally {
+        clearTimeout(timeout);
+        signal.removeEventListener("abort", stop);
+      }
+    } : undefined;
+    const hub = startHub({ hostname, port, store, tls, approve });
     const count = store.load().devices.length;
     console.log(`lite-bridge hub listening on https://${hostname}:${hub.port} with ${count} device(s); config ${store.path}`);
     console.log(`certificate fingerprint ${tls.fingerprint}`);
-    console.log(openEnrollment ? "devices join by entering this hub's address in their app" : "enrollment closed: add devices with `device add`");
+    console.log(approve ? "Local approval required" : "Enrollment closed");
     return;
   }
 

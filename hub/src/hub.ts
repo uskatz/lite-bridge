@@ -29,12 +29,12 @@ export type HubOptions = {
   store: ConfigStore;
   /** PEM certificate and key; without them the hub serves plain HTTP (tests only). */
   tls?: { cert: string; key: string };
-  /** Whether any device that reaches the hub may join (default true; the network is the trust boundary). */
-  openEnrollment?: boolean;
+  /** Without a local approver new devices cannot join. */
+  approve?: (label: string, platform: string, peer: string, signal: AbortSignal) => Promise<boolean>;
   log?: (line: string) => void;
 };
 
-export function startHub({ hostname, port, store, tls, openEnrollment = true, log = console.log }: HubOptions) {
+export function startHub({ hostname, port, store, tls, approve, log = console.log }: HubOptions) {
   let config = store.load();
   let byHash = indexByHash(config);
   const sockets = new Map<string, Socket>();
@@ -209,18 +209,30 @@ export function startHub({ hostname, port, store, tls, openEnrollment = true, lo
     announce();
   };
 
-  const enroll = async (request: Request) => {
-    if (!openEnrollment) return new Response("enrollment closed", { status: 403 });
+  let awaitingApproval = false;
+  const enroll = async (request: Request, peer: string) => {
+    if (!approve || !peer) return new Response("enrollment closed", { status: 403 });
     let body: { label?: unknown; platform?: unknown };
     try {
       body = await request.json();
     } catch {
       return new Response("invalid json", { status: 400 });
     }
-    if (!isPlatform(body.platform) || typeof body.label !== "string") {
+    if (!body || !isPlatform(body.platform) || typeof body.label !== "string") {
       return new Response(`label and platform (${PLATFORMS.join("|")}) required`, { status: 400 });
     }
-    const { device, token } = store.enroll(body.label, body.platform);
+    const label = body.label.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "").trim().slice(0, 80);
+    if (awaitingApproval) return new Response("another request is pending", { status: 409 });
+    awaitingApproval = true;
+    try {
+      const accepted = await approve(label, body.platform, peer, request.signal);
+      if (!accepted || request.signal.aborted) return new Response("not approved", { status: 403 });
+    } catch {
+      return new Response("approval unavailable", { status: 403 });
+    } finally {
+      awaitingApproval = false;
+    }
+    const { device, token } = store.enroll(label, body.platform);
     log(`enrolled: ${device.id} (${device.platform})`);
     reload();
     const joined = JSON.stringify({ type: "DEVICE_JOINED", device: { id: device.id, label: device.label, platform: device.platform } });
@@ -273,7 +285,10 @@ export function startHub({ hostname, port, store, tls, openEnrollment = true, lo
     async fetch(request, server) {
       const url = new URL(request.url);
       if (url.pathname === "/health") return Response.json({ ok: true, protocol: PROTOCOL_VERSION });
-      if (url.pathname === "/v1/enroll" && request.method === "POST") return enroll(request);
+      if (url.pathname === "/v1/enroll" && request.method === "POST") {
+        server.timeout(request, 75);
+        return enroll(request, server.requestIP(request)?.address ?? "");
+      }
       const device = authenticate(request);
       const fileId = /^\/v1\/files\/([^/]+)$/.exec(url.pathname)?.[1];
       if (url.pathname !== "/v1/ws" && fileId === undefined) return new Response("not found", { status: 404 });
