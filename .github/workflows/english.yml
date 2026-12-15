@@ -1,0 +1,57 @@
+name: English builds
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - working-directory: windows-agent
+        run: |
+          rustup toolchain install
+          cargo test --locked --lib --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo build --locked --release --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item target/x86_64-pc-windows-msvc/release/litebridge.exe LiteBridge-0.6.1-windows.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: LiteBridge-Windows
+          path: windows-agent/LiteBridge-0.6.1-windows.exe
+          if-no-files-found: error
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - working-directory: android-agent
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk LiteBridge-0.6.1.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: LiteBridge-Android
+          path: android-agent/LiteBridge-0.6.1.apk
+          if-no-files-found: error
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - working-directory: mac-agent
+        run: |
+          swift run CoreChecks
+          zsh scripts/build-app.sh
+          mkdir stage
+          cp -R build/LiteBridge.app "stage/LiteBridge English.app"
+          ln -s /Applications stage/Applications
+          hdiutil create -volname "LiteBridge English" -srcfolder stage -format UDZO LiteBridge-0.6.1.dmg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: LiteBridge-macOS
+          path: mac-agent/LiteBridge-0.6.1.dmg
+          if-no-files-found: error
+
