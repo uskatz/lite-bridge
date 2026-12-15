@@ -167,7 +167,7 @@ impl Session {
             }
             return false;
         }
-        // Some 한/영 keys report only the press, so a press is never taken for a repeat.
+        // Some language keys send only a press. Never treat it as a repeat.
         if code == vk::HANGUL {
             if down {
                 self.switch_language(out);
@@ -234,7 +234,7 @@ impl Session {
         true
     }
 
-    /// 한/영, the chosen language key and Win+Space all switch the phone keyboard's language,
+    /// The Korean/English key, selected language key and Win+Space switch the phone keyboard language,
     /// which Samsung Keyboard binds to Shift+Space.
     fn switch_language(&self, out: &mut Vec<Emit>) {
         out.push(Emit::Packet(packets::key(

@@ -64,7 +64,7 @@ pub struct AvailableUpdate {
     pub summary: Option<String>,
 }
 
-pub const LATEST_URL: &str = "https://api.github.com/repos/hongmono/lite-bridge/releases/latest";
+pub const LATEST_URL: &str = "https://api.github.com/repos/uskatz/lite-bridge/releases/latest";
 
 /// Reads GitHub's latest-release JSON. None when it is not newer than `current` or carries no
 /// Windows build (a file ending in `.exe`).
@@ -130,7 +130,7 @@ mod tests {
 
     #[test]
     fn finds_windows_update() {
-        let json = r#"{"tag_name":"v9.0.0","html_url":"https://github.com/hongmono/lite-bridge/releases/tag/v9.0.0",
+        let json = r#"{"tag_name":"v9.0.0","html_url":"https://github.com/uskatz/lite-bridge/releases/tag/v9.0.0",
             "body":"**Windows** support, see [docs](https://x).\nmore","assets":[{"name":"LiteBridge-9.0.0.dmg"},{"name":"LiteBridge-9.0.0-windows.exe"}]}"#;
         let update = update_from_latest(json, &AppVersion::parse("0.4.0").unwrap()).unwrap();
         assert_eq!(update.version.to_string(), "9.0.0");
