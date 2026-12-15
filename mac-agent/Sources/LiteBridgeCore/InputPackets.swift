@@ -78,7 +78,7 @@ public enum KeyMap {
     public static func name(forKeyCode code: UInt16) -> String {
         if let name = names[code] ?? keyLabels[code] { return name }
         if let index = functionKeys.firstIndex(of: code) { return "F\(index + 1)" }
-        return "키 코드 \(code)"
+        return "Key code \(code)"
     }
 
     /// How a shortcut shows a key whose typed character is invisible or misleading, like Tab or ←.
@@ -93,9 +93,9 @@ public enum KeyMap {
     ]
 
     private static let names: [UInt16: String] = [
-        0x39: "Caps Lock", 0x68: "한/영",
-        0x37: "왼쪽 Command", 0x36: "오른쪽 Command", 0x3A: "왼쪽 Option", 0x3D: "오른쪽 Option",
-        0x3B: "왼쪽 Control", 0x3E: "오른쪽 Control", 0x38: "왼쪽 Shift", 0x3C: "오른쪽 Shift",
+        0x39: "Caps Lock", 0x68: "Korean/English",
+        0x37: "Left Command", 0x36: "Right Command", 0x3A: "Left Option", 0x3D: "Right Option",
+        0x3B: "Left Control", 0x3E: "Right Control", 0x38: "Left Shift", 0x3C: "Right Shift",
     ]
 
     public static func isFunctionKey(_ code: UInt16) -> Bool { functionKeys.contains(code) }
@@ -174,16 +174,16 @@ public enum PhoneAction: String, CaseIterable, Codable, CodingKeyRepresentable, 
 
     public var title: String {
         switch self {
-        case .home: "홈"
-        case .back: "뒤로"
-        case .recents: "최근 앱"
-        case .notifications: "알림 창"
-        case .screenshot: "스크린샷"
-        case .volumeUp: "볼륨 크게"
-        case .volumeDown: "볼륨 작게"
-        case .playPause: "재생·일시정지"
-        case .power: "화면 켜기·끄기"
-        case .nextPhone: "다음 휴대폰으로 전환"
+        case .home: "Home"
+        case .back: "Back"
+        case .recents: "Recent apps"
+        case .notifications: "Notification panel"
+        case .screenshot: "Screenshot"
+        case .volumeUp: "Volume up"
+        case .volumeDown: "Volume down"
+        case .playPause: "Play/pause"
+        case .power: "Screen on/off"
+        case .nextPhone: "Next phone"
         }
     }
 

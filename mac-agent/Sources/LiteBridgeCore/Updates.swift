@@ -52,7 +52,7 @@ public struct AvailableUpdate: Equatable, Sendable {
 
 public enum Releases {
     /// GitHub's latest published release; drafts and prereleases never show here.
-    public static let latestURL = URL(string: "https://api.github.com/repos/hongmono/lite-bridge/releases/latest")!
+    public static let latestURL = URL(string: "https://api.github.com/repos/uskatz/lite-bridge/releases/latest")!
 
     /// Reads GitHub's latest-release JSON. Returns nil when it is not newer than `current` or has no
     /// file ending in `fileExtension` (".dmg" for the Mac).
