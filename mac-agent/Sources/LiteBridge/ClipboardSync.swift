@@ -109,7 +109,7 @@ final class ClipboardSync {
                 hub.send(encodeFileOffer(offer))
             } catch {
                 lastSynced.forget()
-                notify("파일을 보내지 못했습니다", error.localizedDescription)
+                notify("Couldn’t send file", error.localizedDescription)
             }
         }
     }
@@ -120,7 +120,7 @@ final class ClipboardSync {
         pasteboard.clearContents()
         pasteboard.setString(clip.text, forType: .string)
         lastChangeCount = pasteboard.changeCount
-        notify("\(senderLabel)에서 텍스트 복사됨", Self.preview(clip.text))
+        notify("Text copied from \(senderLabel)", Self.preview(clip.text))
     }
 
     func apply(_ offer: FileOffer, senderLabel: String) {
@@ -131,14 +131,14 @@ final class ClipboardSync {
                 let url = try await FileTransfer.download(offer, request: request, session: session)
                 if UTType(mimeType: offer.mimeType)?.conforms(to: .image) == true {
                     write(fileAt: url, mimeType: offer.mimeType, hash: offer.sha256)
-                    notify("\(senderLabel)에서 이미지 복사됨", offer.safeFilename)
+                    notify("Image copied from \(senderLabel)", offer.safeFilename)
                 } else {
                     let saved = try FileTransfer.saveToDownloads(url)
-                    notify("\(senderLabel)에서 파일 받음", "\(saved.lastPathComponent) · 다운로드/LiteBridge")
+                    notify("File received from \(senderLabel)", "\(saved.lastPathComponent) · Downloads/LiteBridge")
                 }
                 Task.detached { FileTransfer.prune() }
             } catch {
-                notify("파일을 받지 못했습니다", "\(offer.safeFilename): \(error.localizedDescription)")
+                notify("Couldn’t receive file", "\(offer.safeFilename): \(error.localizedDescription)")
             }
         }
     }
@@ -172,7 +172,7 @@ final class ClipboardSync {
         pasteboard.setString(otp.code, forType: .string)
         let changeCount = pasteboard.changeCount
         lastChangeCount = changeCount
-        notify("\(senderLabel)에서 인증번호 \(otp.code) 복사됨", "\(Int(Self.otpLifetime))초 뒤 바뀌지 않았으면 삭제됩니다.")
+        notify("Copied code \(otp.code) from \(senderLabel)", "Clears in \(Int(Self.otpLifetime)) seconds if unchanged.")
         otpClearTimer?.invalidate()
         otpClearTimer = Timer.scheduledTimer(withTimeInterval: Self.otpLifetime, repeats: false) { [weak self] _ in
             Task { @MainActor in
@@ -183,4 +183,3 @@ final class ClipboardSync {
         }
     }
 }
-

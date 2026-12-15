@@ -88,13 +88,13 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .hub: "허브"
-        case .devices: "기기"
-        case .sharing: "공유"
-        case .control: "휴대폰 조작"
-        case .shortcuts: "휴대폰 단축키"
-        case .permissions: "권한과 시작"
-        case .update: "업데이트"
+        case .hub: "Hub"
+        case .devices: "Devices"
+        case .sharing: "Sharing"
+        case .control: "Phone control"
+        case .shortcuts: "Phone shortcuts"
+        case .permissions: "Permissions & startup"
+        case .update: "Updates"
         }
     }
 
@@ -126,8 +126,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 
     static let groups: [(String?, [SettingsPage])] = [
         (nil, [.hub, .devices]),
-        ("기능", [.sharing, .control, .shortcuts]),
-        ("앱", [.permissions, .update]),
+        ("Features", [.sharing, .control, .shortcuts]),
+        ("App", [.permissions, .update]),
     ]
 }
 
@@ -183,7 +183,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("검색", text: Bindable(form).search).textFieldStyle(.plain)
+                TextField("Search", text: Bindable(form).search).textFieldStyle(.plain)
             }
             .padding(.horizontal, 10)
             .frame(height: 32)
@@ -241,7 +241,7 @@ struct SettingsView: View {
         .buttonStyle(.plain)
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.4)
-        .help(enabled ? "" : "먼저 허브에 연결하세요")
+        .help(enabled ? "" : "Connect to a hub first")
     }
 
     // MARK: Page
@@ -265,13 +265,13 @@ struct SettingsView: View {
             DevicesPage(bridge: bridge, form: form)
         case .sharing:
             Card {
-                Row("텍스트 클립보드", hint: "복사한 글을 다른 기기와 주고받습니다") { Switch(isOn: $bridge.features.text) }
+                Row("Clipboard text", hint: "Sync copied text across devices") { Switch(isOn: $bridge.features.text) }
                 Line()
-                Row("이미지·파일", hint: "복사한 이미지와 파일을 주고받습니다") { Switch(isOn: $bridge.features.files) }
+                Row("Images and files", hint: "Sync copied images and files") { Switch(isOn: $bridge.features.files) }
                 Line()
-                Row("휴대폰 인증번호", hint: "휴대폰에 온 인증번호를 복사하고 60초 뒤 지웁니다") { Switch(isOn: $bridge.features.otp) }
+                Row("Verification codes", hint: "Copy codes from your phone and clear them after 60 seconds") { Switch(isOn: $bridge.features.otp) }
                 Line()
-                Row("받았을 때 알림", hint: "다른 기기에서 받으면 알림으로 알려 줍니다") { Switch(isOn: $bridge.features.notifications) }
+                Row("Notifications", hint: "Notify me when another device sends something") { Switch(isOn: $bridge.features.notifications) }
             }
         case .control:
             ControlPage(bridge: bridge, form: form)
@@ -379,14 +379,14 @@ private struct EnrollPage: View {
     @Bindable var form: SettingsForm
 
     var body: some View {
-        Card("허브 연결", footer: "허브를 실행 중인 기기의 Tailscale 주소를 입력하세요. 포트를 생략하면 18420입니다. 기기 토큰은 허브가 자동으로 발급합니다.") {
-            Row("허브 주소") {
-                TextField("", text: $form.address, prompt: Text("100.x.y.z 또는 hub.tailnet.ts.net"))
+        Card("Hub connection", footer: "Enter the Tailscale address of the device running the hub. The default port is 18420. The hub issues a device token automatically.") {
+            Row("Hub address") {
+                TextField("", text: $form.address, prompt: Text("100.x.y.z or hub.tailnet.ts.net"))
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 260)
             }
             Line()
-            Row("이 Mac의 이름") {
+            Row("Mac name") {
                 TextField("", text: $form.enrollName).textFieldStyle(.roundedBorder).frame(width: 260)
             }
             if let error = form.error {
@@ -401,7 +401,7 @@ private struct EnrollPage: View {
             HStack {
                 Spacer()
                 if form.busy { ProgressView().controlSize(.small) }
-                Button("연결") { connect() }
+                Button("Connect") { connect() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(form.busy || form.address.trimmingCharacters(in: .whitespaces).isEmpty)
             }
@@ -431,11 +431,11 @@ private struct HubPage: View {
 
     var body: some View {
         Card {
-            Row("주소", icon: "network") {
+            Row("Address", icon: "network") {
                 Text(link.address.display).foregroundStyle(.secondary).textSelection(.enabled)
             }
             Line()
-            Row("상태", icon: "dot.radiowaves.left.and.right") {
+            Row("Status", icon: "dot.radiowaves.left.and.right") {
                 HStack(spacing: 6) {
                     Circle().fill(status.color).frame(width: 8, height: 8)
                     Text(status.text).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
@@ -444,13 +444,13 @@ private struct HubPage: View {
             }
             if case .stopped(let stop) = bridge.state, stop == .removed || stop == .wrongCertificate {
                 Line()
-                Row("다시 등록해야 합니다", icon: "exclamationmark.triangle") {
-                    Button("다시 등록") { bridge.forgetHub() }
+                Row("Register again to connect", icon: "exclamationmark.triangle") {
+                    Button("Register again") { bridge.forgetHub() }
                 }
             }
             Line()
-            Row("이 Mac의 이름", icon: "laptopcomputer") {
-                TextField("", text: $form.name, prompt: Text("연결되면 바꿀 수 있습니다"))
+            Row("Mac name", icon: "laptopcomputer") {
+                TextField("", text: $form.name, prompt: Text("Connect to edit"))
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 220)
                     .disabled(bridge.thisDevice == nil)
@@ -459,7 +459,7 @@ private struct HubPage: View {
                     .onChange(of: bridge.thisDevice?.label) { _, label in form.name = label ?? form.name }
             }
             Line()
-            Row("인증서 지문", icon: "checkmark.shield") {
+            Row("Certificate fingerprint", icon: "checkmark.shield") {
                 Text(link.fingerprint.prefix(32).chunked(by: 4))
                     .font(.caption.monospaced())
                     .foregroundStyle(.secondary)
@@ -468,23 +468,23 @@ private struct HubPage: View {
             }
         }
         Card {
-            Row("허브 연결 해제", hint: "허브에서 이 Mac을 지우고 저장된 토큰을 삭제합니다") {
-                Button("연결 해제…", role: .destructive) { form.confirmForget = true }
+            Row("Disconnect from hub", hint: "Remove this Mac from the hub and delete its saved token") {
+                Button("Disconnect…", role: .destructive) { form.confirmForget = true }
             }
         }
-        .confirmationDialog("허브 연결을 해제할까요?", isPresented: $form.confirmForget) {
-            Button("연결 해제", role: .destructive) { bridge.forgetHub() }
+        .confirmationDialog("Disconnect from the hub?", isPresented: $form.confirmForget) {
+            Button("Disconnect", role: .destructive) { bridge.forgetHub() }
         } message: {
-            Text("허브에서 이 Mac을 삭제하고 저장된 토큰을 지웁니다. 다시 쓰려면 주소를 입력해 새로 등록합니다.")
+            Text("This removes your Mac and deletes its token. Enter the hub address again to reconnect.")
         }
     }
 
     private var status: (text: String, color: Color) {
         switch bridge.state {
-        case .notConfigured: ("설정 필요", .gray)
-        case .connecting: ("연결 중…", .yellow)
-        case .connected: ("연결됨", .green)
-        case .waiting(let reason): ("재연결 대기: \(reason)", .orange)
+        case .notConfigured: ("Setup required", .gray)
+        case .connecting: ("Connecting…", .yellow)
+        case .connected: ("Connected", .green)
+        case .waiting(let reason): ("Waiting to reconnect: \(reason)", .orange)
         case .stopped(let stop): (stop.message, .red)
         }
     }
@@ -495,9 +495,9 @@ private struct DevicesPage: View {
     @Bindable var form: SettingsForm
 
     var body: some View {
-        Card("허브에 등록된 기기") {
+        Card("Registered devices") {
             if bridge.otherDevices.isEmpty {
-                Text(bridge.devices.isEmpty ? "허브에 연결되면 기기 목록이 보입니다." : "아직 다른 기기가 없습니다. 휴대폰 앱에서 같은 허브 주소로 연결하세요.")
+                Text(bridge.devices.isEmpty ? "Connect to the hub to see devices." : "No other devices yet. Enter the same hub address on your phone.")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
@@ -507,20 +507,20 @@ private struct DevicesPage: View {
                 Row(device.label, icon: device.platform == "android" ? "smartphone" : device.platform == "windows" ? "pc" : "laptopcomputer") {
                     HStack(spacing: 8) {
                         Circle().fill(device.online ? Color.green : Color.gray.opacity(0.5)).frame(width: 8, height: 8)
-                        Text(device.online ? "온라인" : "오프라인").foregroundStyle(.secondary)
+                        Text(device.online ? "Online" : "Offline").foregroundStyle(.secondary)
                         Button { form.removing = device } label: { Image(systemName: "minus.circle") }
                             .buttonStyle(.borderless)
-                            .help("허브에서 삭제")
+                            .help("Remove from hub")
                     }
                 }
             }
         }
-        .confirmationDialog("\(form.removing?.label ?? "")을(를) 허브에서 삭제할까요?", isPresented: Binding(get: { form.removing != nil }, set: { if !$0 { form.removing = nil } })) {
-            Button("삭제", role: .destructive) {
+        .confirmationDialog("Remove \(form.removing?.label ?? "") from the hub?", isPresented: Binding(get: { form.removing != nil }, set: { if !$0 { form.removing = nil } })) {
+            Button("Remove", role: .destructive) {
                 if let removing = form.removing { bridge.remove(removing) }
             }
         } message: {
-            Text("그 기기는 바로 연결이 끊기고, 다시 쓰려면 그 기기에서 새로 등록해야 합니다.")
+            Text("This device will disconnect immediately and must register again to reconnect.")
         }
     }
 }
@@ -530,33 +530,33 @@ private struct ControlPage: View {
     let form: SettingsForm
 
     var body: some View {
-        Card(footer: "마우스 왼쪽·오른쪽 버튼을 함께 눌러도 Mac으로 돌아옵니다.") {
-            Row("조작할 휴대폰", hint: "고른 휴대폰이 꺼져 있으면 연결된 다른 휴대폰을 조작합니다") {
+        Card(footer: "Press both mouse buttons together to return to your Mac.") {
+            Row("Phone to control", hint: "If unavailable, use another connected phone") {
                 Picker("", selection: Binding(get: { bridge.preferredTargetID }, set: { bridge.preferredTargetID = $0 })) {
-                    Text("자동 (먼저 연결된 휴대폰)").tag(String?.none)
+                    Text("Automatic (first connected)").tag(String?.none)
                     ForEach(bridge.phones) { phone in
-                        Text(phone.online ? phone.label : "\(phone.label) (오프라인)").tag(Optional(phone.id))
+                        Text(phone.online ? phone.label : "\(phone.label) (offline)").tag(Optional(phone.id))
                     }
                     // Until the hub lists devices, the saved choice still needs a row to show.
                     if let id = bridge.preferredTargetID, !bridge.phones.contains(where: { $0.id == id }) {
-                        Text("저장된 휴대폰").tag(Optional(id))
+                        Text("Saved phone").tag(Optional(id))
                     }
                 }
                 .labelsHidden()
                 .fixedSize()
             }
             Line()
-            KeyRow(form: form, setting: .shortcut, title: "조작 전환 단축키", hint: "휴대폰 조작을 시작하고 Mac으로 돌아옵니다",
-                   value: bridge.toggleShortcut.display, prompt: "조합을 누르세요… (Esc 취소)") {
+            KeyRow(form: form, setting: .shortcut, title: "Switch control", hint: "Switch between your Mac and phone",
+                   value: bridge.toggleShortcut.display, prompt: "Press shortcut… (Esc cancels)") {
                 form.recordShortcut(.shortcut) { bridge.bindToggle(to: $0); return true }
             }
             Line()
-            KeyRow(form: form, setting: .languageKey, title: "한영 전환 키", hint: "휴대폰을 조작할 때 이 키로 한글과 영문을 바꿉니다",
-                   value: KeyMap.name(forKeyCode: bridge.languageKey), prompt: "키를 누르세요… (Esc 취소)") {
+            KeyRow(form: form, setting: .languageKey, title: "Keyboard language", hint: "Switch between Korean and English while controlling the phone",
+                   value: KeyMap.name(forKeyCode: bridge.languageKey), prompt: "Press a key… (Esc cancels)") {
                 form.recordLanguageKey { bridge.languageKey = $0 }
             }
             Line()
-            Row("마우스 이동을 UDP로 보내기 (실험)", hint: "모바일 망에서 늦은 패킷이 뒤 패킷을 붙잡지 않게 합니다. 다음 조작부터 적용됩니다") {
+            Row("Send mouse movement over UDP (experimental)", hint: "Reduces delays on mobile networks. Applies next session.") {
                 Switch(isOn: Binding(get: { bridge.udpInput }, set: { bridge.udpInput = $0 }))
             }
         }
@@ -569,11 +569,11 @@ private struct ShortcutsPage: View {
     let form: SettingsForm
 
     var body: some View {
-        Card(footer: "휴대폰을 조작하는 동안에만 쓰입니다. 조작 전환 단축키와 같은 조합은 받지 않고, 다른 동작에 이미 쓴 조합을 고르면 그 동작에서는 빠집니다.") {
+        Card(footer: "These shortcuts work only during phone control. The switch shortcut is reserved. Reusing a shortcut removes its previous assignment.") {
             ForEach(Array(PhoneAction.allCases.enumerated()), id: \.element) { index, action in
                 if index > 0 { Line() }
                 let shortcut = bridge.phoneShortcuts[action]
-                KeyRow(form: form, setting: .action(action), title: action.title, value: shortcut?.display ?? "없음", prompt: "조합을 누르세요… (Esc 취소)") {
+                KeyRow(form: form, setting: .action(action), title: action.title, value: shortcut?.display ?? "None", prompt: "Press shortcut… (Esc cancels)") {
                     form.recordShortcut(.action(action)) { shortcut in
                         guard !shortcut.sameKeys(as: bridge.toggleShortcut) else { return false }
                         bridge.bind(action, to: shortcut)
@@ -585,8 +585,8 @@ private struct ShortcutsPage: View {
             }
         }
         Card {
-            Row("모든 단축키를 기본값으로") {
-                Button("기본값으로") {
+            Row("Restore all default shortcuts") {
+                Button("Reset") {
                     form.stopRecording()
                     for action in PhoneAction.allCases { bridge.bind(action, to: PhoneAction.defaults[action]) }
                 }
@@ -610,16 +610,16 @@ private struct KeyRow: View {
         Row(title, hint: hint) {
             HStack {
                 Text(form.recording == setting ? prompt : value).foregroundStyle(.secondary)
-                Button(form.recording == setting ? "취소" : "변경") {
+                Button(form.recording == setting ? "Cancel" : "Change") {
                     if form.recording == setting { form.stopRecording() } else { record() }
                 }
                 if let clear = clear(), form.recording != setting {
                     Button { clear() } label: { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.borderless)
                         .foregroundStyle(.secondary)
-                        .help("단축키 지우기")
+                        .help("Clear shortcut")
                 } else if case .action = setting {
-                    // Keeps the 변경 buttons in one column whether or not a row has a shortcut to clear.
+                    // Keeps the Change buttons in one column whether or not a row has a shortcut to clear.
                     Image(systemName: "xmark.circle.fill").hidden()
                 }
             }
@@ -632,23 +632,23 @@ private struct UpdatePage: View {
 
     var body: some View {
         Card(footer: Updater.canUpdate
-            ? "GitHub Releases에서 12시간마다 새 버전을 찾습니다. 설치할 때는 같은 개발자가 서명한 앱인지 확인합니다."
-            : "개발 빌드는 자동으로 업데이트하지 않습니다.") {
-            Row("현재 버전") {
-                Text(Updater.currentVersion?.description ?? "개발 빌드").foregroundStyle(.secondary)
+            ? "Checks GitHub Releases every 12 hours and verifies the developer signature before installing."
+            : "Development builds do not update automatically.") {
+            Row("Current version") {
+                Text(Updater.currentVersion?.description ?? "Development build").foregroundStyle(.secondary)
             }
             if Updater.canUpdate {
                 Line()
-                Row("자동으로 업데이트 확인") { Switch(isOn: $updater.automatic) }
+                Row("Check automatically") { Switch(isOn: $updater.automatic) }
                 Line()
                 Row(status, hint: detail) {
                     switch updater.state {
                     case .idle, .upToDate, .failed:
-                        Button("지금 확인") { updater.check() }
+                        Button("Check now") { updater.check() }
                     case .checking, .installing:
                         ProgressView().controlSize(.small)
                     case .available:
-                        Button("설치하고 다시 열기") { updater.install() }.buttonStyle(.borderedProminent)
+                        Button("Install and reopen") { updater.install() }.buttonStyle(.borderedProminent)
                     }
                 }
             }
@@ -657,11 +657,11 @@ private struct UpdatePage: View {
 
     private var status: String {
         switch updater.state {
-        case .idle: "확인 전"
-        case .checking: "확인 중…"
-        case .upToDate: "최신 버전입니다"
-        case .available(let update): "새 버전 \(update.version)"
-        case .installing(let update): "\(update.version) 내려받는 중…"
+        case .idle: "Not checked"
+        case .checking: "Checking…"
+        case .upToDate: "Up to date"
+        case .available(let update): "New version \(update.version)"
+        case .installing(let update): "Downloading \(update.version)…"
         case .failed(let message): message
         }
     }
@@ -670,7 +670,7 @@ private struct UpdatePage: View {
         if case .available(let update) = updater.state {
             return update.summary
         }
-        return updater.lastChecked.map { "마지막 확인: \($0.formatted(date: .abbreviated, time: .shortened))" }
+        return updater.lastChecked.map { "Last checked: \($0.formatted(date: .abbreviated, time: .shortened))" }
     }
 }
 
@@ -679,26 +679,26 @@ private struct PermissionsPage: View {
 
     var body: some View {
         Card {
-            Row("알림", hint: "받은 클립보드와 인증번호를 알려 줄 때 필요합니다", icon: "bell") {
+            Row("Notifications", hint: "Get alerts for clipboard items and codes", icon: "bell") {
                 switch bridge.notificationStatus {
                 case .authorized, .provisional, .ephemeral:
-                    Text("허용됨").foregroundStyle(.secondary)
+                    Text("Allowed").foregroundStyle(.secondary)
                 case .notDetermined:
-                    Button("알림 허용") { bridge.requestNotifications() }
+                    Button("Allow notifications") { bridge.requestNotifications() }
                 default:
-                    Button("알림 설정 열기") { openNotificationSettings() }
+                    Button("Notification settings") { openNotificationSettings() }
                 }
             }
             Line()
-            Row("손쉬운 사용", hint: "Mac 키보드·마우스로 휴대폰을 조작할 때 필요합니다", icon: "accessibility") {
+            Row("Accessibility", hint: "Control your phone with your Mac keyboard and mouse", icon: "accessibility") {
                 if bridge.accessibilityTrusted {
-                    Text("허용됨").foregroundStyle(.secondary)
+                    Text("Allowed").foregroundStyle(.secondary)
                 } else {
-                    Button("손쉬운 사용 허용") { InputCapture.requestTrust() }
+                    Button("Allow accessibility") { InputCapture.requestTrust() }
                 }
             }
             Line()
-            Row("로그인할 때 자동 실행", icon: "power") {
+            Row("Open at login", icon: "power") {
                 Switch(isOn: Binding(
                     get: { bridge.loginItemStatus == .enabled || bridge.loginItemStatus == .requiresApproval },
                     set: { bridge.setLaunchAtLogin($0) }
@@ -706,8 +706,8 @@ private struct PermissionsPage: View {
             }
             if bridge.loginItemStatus == .requiresApproval {
                 Line()
-                Row("시스템 설정에서 LiteBridge를 허용해야 합니다") {
-                    Button("로그인 항목 열기") { SMAppService.openSystemSettingsLoginItems() }
+                Row("Allow LiteBridge in System Settings") {
+                    Button("Open login items") { SMAppService.openSystemSettingsLoginItems() }
                 }
             }
         }

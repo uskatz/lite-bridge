@@ -22,9 +22,9 @@ final class HubClient {
 
         var message: String {
             switch self {
-            case .removed: "이 기기는 허브에서 삭제되었습니다"
-            case .outdated(let hub): "허브(프로토콜 \(hub))와 앱 버전이 맞지 않습니다. 업데이트가 필요합니다"
-            case .wrongCertificate: "허브 인증서가 등록할 때와 다릅니다"
+            case .removed: "This device was removed from the hub"
+            case .outdated(let hub): "Hub protocol \(hub) is incompatible. Update required."
+            case .wrongCertificate: "The hub certificate has changed since registration."
             }
         }
     }

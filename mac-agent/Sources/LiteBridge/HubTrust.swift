@@ -51,10 +51,10 @@ enum EnrollError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .closed: "허브가 새 기기 등록을 막아 두었습니다 (LITEBRIDGE_ENROLLMENT=closed)."
-        case .outdated(let hub): "허브 버전(프로토콜 \(hub))이 앱(\(protocolVersion))과 다릅니다. 둘 다 최신으로 업데이트하세요."
-        case .http(let status): "허브가 등록을 거절했습니다 (HTTP \(status))."
-        case .unreachable(let reason): "허브에 연결하지 못했습니다. Tailscale이 켜져 있고 주소가 맞는지 확인하세요.\n\(reason)"
+        case .closed: "The hub is closed to new devices (LITEBRIDGE_ENROLLMENT=closed)."
+        case .outdated(let hub): "Hub protocol \(hub) differs from app protocol \(protocolVersion). Update both."
+        case .http(let status): "Registration denied (HTTP \(status))."
+        case .unreachable(let reason): "Can’t connect. Check Tailscale and the hub address.\n\(reason)"
         }
     }
 }
@@ -86,6 +86,6 @@ func enroll(at address: HubAddress, label: String) async throws -> HubLink {
     }
     let reply = try JSONDecoder().decode(Reply.self, from: data)
     guard reply.protocol == protocolVersion else { throw EnrollError.outdated(hub: reply.protocol) }
-    guard let fingerprint = trust.seenFingerprint else { throw EnrollError.unreachable("TLS 인증서를 받지 못했습니다") }
+    guard let fingerprint = trust.seenFingerprint else { throw EnrollError.unreachable("No TLS certificate received") }
     return HubLink(address: address, fingerprint: fingerprint, deviceID: reply.deviceId, token: reply.token)
 }

@@ -77,7 +77,7 @@ final class Updater {
                     state = .upToDate
                 }
             } catch {
-                state = quietly ? previous : .failed("업데이트를 확인하지 못했습니다: \(error.localizedDescription)")
+                state = quietly ? previous : .failed("Update check failed: \(error.localizedDescription)")
             }
         }
     }
@@ -87,7 +87,7 @@ final class Updater {
         let key = "announcedUpdate"
         guard UserDefaults.standard.string(forKey: key) != update.version.description else { return }
         UserDefaults.standard.set(update.version.description, forKey: key)
-        notify("LiteBridge \(update.version) 업데이트", "메뉴 막대나 설정 창에서 설치할 수 있습니다.")
+        notify("LiteBridge \(update.version) update", "Install from the menu bar or Settings.")
     }
 
     func install() {
@@ -205,12 +205,12 @@ enum UpdateError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .server: "GitHub이 응답하지 않았습니다. 잠시 뒤 다시 시도하세요."
-        case .wrongApp: "받은 파일에 맞는 LiteBridge가 없습니다."
-        case .unsigned: "이 LiteBridge는 서명되지 않은 빌드라 자동 설치할 수 없습니다. 릴리스 페이지에서 받으세요."
-        case .badSignature: "받은 앱의 서명이 이 앱과 다릅니다. 설치하지 않았습니다."
-        case .notWritable(let path): "\(path)에 쓸 권한이 없습니다. 릴리스 페이지에서 받아 직접 설치하세요."
-        case .tool(let name, let status): "\(name)이(가) 실패했습니다 (\(status))."
+        case .server: "GitHub didn’t respond. Try again later."
+        case .wrongApp: "No matching LiteBridge app in the download."
+        case .unsigned: "This build can’t install updates automatically. Download from Releases."
+        case .badSignature: "Signature mismatch. Update canceled."
+        case .notWritable(let path): "Can’t write to \(path). Install manually from Releases."
+        case .tool(let name, let status): "\(name) failed (\(status))."
         }
     }
 }

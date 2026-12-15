@@ -18,9 +18,9 @@ enum TransferError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .tooLarge(let size): "50MB를 넘는 파일은 보내지 않습니다 (\(ByteCountFormatter.string(fromByteCount: size, countStyle: .file)))"
-        case .http(let status): "허브 응답 \(status)"
-        case .hashMismatch: "받은 파일의 해시가 맞지 않습니다"
+        case .tooLarge(let size): "Files over 50 MB can’t be sent (\(ByteCountFormatter.string(fromByteCount: size, countStyle: .file)))"
+        case .http(let status): "Hub response \(status)"
+        case .hashMismatch: "File checksum mismatch"
         }
     }
 }
@@ -54,7 +54,7 @@ enum FileTransfer {
     static func prepare(png: Data) throws -> PreparedFile {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyyMMdd-HHmmss"
-        let url = try newSlot().appendingPathComponent("이미지-\(formatter.string(from: Date())).png")
+        let url = try newSlot().appendingPathComponent("Image-\(formatter.string(from: Date())).png")
         try png.write(to: url)
         return try describe(url)
     }
