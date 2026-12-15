@@ -93,7 +93,7 @@ fn run(
         Ok(c) => c,
         Err(e) => {
             let _ = events.send(ClipEvent::Failed(format!(
-                "클립보드를 열지 못했습니다: {e}"
+                "Can’t open clipboard: {e}"
             )));
             return;
         }
@@ -193,7 +193,7 @@ impl Watcher {
             if let Ok(image) = self.clipboard.get_image() {
                 match encode_png(&image) {
                     Ok(path) => self.prepare_file(&path),
-                    Err(e) => self.fail(format!("이미지를 보내지 못했습니다: {e}")),
+                    Err(e) => self.fail(format!("Can’t send image: {e}")),
                 }
             }
         }
@@ -202,7 +202,7 @@ impl Watcher {
     fn prepare_file(&mut self, path: &Path) {
         match PreparedFile::describe(path) {
             Ok(file) => self.send(Copied::File(file)),
-            Err(e) => self.fail(format!("파일을 보내지 못했습니다: {e}")),
+            Err(e) => self.fail(format!("Can’t send file: {e}")),
         }
     }
 
@@ -225,14 +225,14 @@ impl Watcher {
             ClipCommand::Image(path) => match decode_image(&path) {
                 Ok(image) => self.clipboard.set_image(image),
                 Err(e) => {
-                    self.fail(format!("이미지를 클립보드에 넣지 못했습니다: {e}"));
+                    self.fail(format!("Can’t copy image: {e}"));
                     return;
                 }
             },
         };
         self.mark_own_write();
         if let Err(e) = result {
-            self.fail(format!("클립보드에 쓰지 못했습니다: {e}"));
+            self.fail(format!("Can’t write to clipboard: {e}"));
         }
     }
 
@@ -271,9 +271,9 @@ fn encode_png(image: &arboard::ImageData) -> Result<PathBuf, String> {
         image.height as u32,
         image.bytes.to_vec(),
     )
-    .ok_or("이미지 크기가 맞지 않습니다")?;
+    .ok_or("Invalid image size")?;
     let name = format!(
-        "이미지-{}.png",
+        "Image-{}.png",
         chrono::Local::now().format("%Y%m%d-%H%M%S")
     );
     let path = new_slot().map_err(|e| e.to_string())?.join(name);

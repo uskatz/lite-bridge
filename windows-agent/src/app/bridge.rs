@@ -131,18 +131,18 @@ impl Model {
 
     pub fn status_text(&self) -> String {
         match &self.state {
-            HubState::NotConfigured => "허브가 설정되지 않음".into(),
-            HubState::Connecting => "연결 중…".into(),
-            HubState::Connected { peers } if peers.is_empty() => "연결됨 · 다른 기기 없음".into(),
+            HubState::NotConfigured => "Hub not configured".into(),
+            HubState::Connecting => "Connecting…".into(),
+            HubState::Connected { peers } if peers.is_empty() => "Connected · No other devices".into(),
             HubState::Connected { peers } => format!(
-                "연결됨: {}",
+                "Connected: {}",
                 peers
                     .iter()
                     .map(|p| p.label.as_str())
                     .collect::<Vec<_>>()
                     .join(", ")
             ),
-            HubState::Waiting { reason } => format!("재연결 대기: {reason}"),
+            HubState::Waiting { reason } => format!("Waiting to reconnect: {reason}"),
             HubState::Stopped(stop) => stop.message(),
         }
     }
@@ -155,12 +155,12 @@ impl Model {
         sorted.sort_by(|a, b| a.total_cmp(b));
         let median = sorted[sorted.len() / 2];
         let mut text = format!(
-            "최근 조작 왕복 지연 {median:.0}ms (최대 {:.0}ms)",
+            "Round trip {median:.0} ms (max {:.0} ms)",
             sorted[sorted.len() - 1]
         );
         if let Some((moves, over30, over100, longest)) = self.arrivals {
             text += &format!(
-                " · 이동 {moves}회, 30ms 넘는 멈춤 {over30}회, 100ms 넘는 멈춤 {over100}회, 가장 긴 멈춤 {longest}ms"
+                " · {moves} moves, {over30} pauses over 30 ms, {over100} over 100 ms, longest {longest} ms"
             );
         }
         Some(text)
@@ -327,7 +327,7 @@ impl Bridge {
             Msg::Hub(HubEvent::Binary(data)) => self.returned(&data),
             Msg::Input(event) => self.input_event(event),
             Msg::Clip(ClipEvent::Copied(copied)) => self.copied(copied),
-            Msg::Clip(ClipEvent::Failed(message)) => self.notify("클립보드", &message),
+            Msg::Clip(ClipEvent::Failed(message)) => self.notify("Clipboard", &message),
             Msg::Ui(action) => self.action(action),
             Msg::Enrolled(result) => {
                 self.m.enrolling = false;
@@ -349,19 +349,19 @@ impl Bridge {
             } => {
                 let now = chrono::Local::now().format("%H:%M");
                 self.m.update_status = match (&update, error) {
-                    (_, Some(e)) => format!("확인하지 못했습니다: {e}"),
-                    (Some(u), None) => format!("{} 버전이 나왔습니다 ({now} 확인)", u.version),
-                    (None, None) => format!("최신 버전입니다 ({now} 확인)"),
+                    (_, Some(e)) => format!("Check failed: {e}"),
+                    (Some(u), None) => format!("Version {} available (checked {now})", u.version),
+                    (None, None) => format!("Up to date (checked {now})"),
                 };
                 if let Some(u) = &update
                     && (manual || self.notified_update.as_ref() != Some(&u.version))
                 {
                     self.notified_update = Some(u.version.clone());
                     self.notify(
-                        &format!("LiteBridge {} 업데이트", u.version),
+                        &format!("LiteBridge {} update", u.version),
                         u.summary
                             .as_deref()
-                            .unwrap_or("설정 창에서 릴리스 페이지를 열 수 있습니다."),
+                            .unwrap_or("Open the release page from Settings."),
                     );
                 }
                 self.m.update = update;
@@ -388,9 +388,9 @@ impl Bridge {
         match frame {
             Inbound::Hello { devices, .. } => self.m.devices = devices,
             Inbound::DeviceJoined(device) => self.notify(
-                "새 기기가 허브에 연결됨",
+                "New device connected",
                 &format!(
-                    "{}이(가) 허브에 등록되었습니다. 모르는 기기면 설정에서 삭제하세요.",
+                    "{} joined the hub. Remove it in Settings if you don’t recognize it.",
                     device.label
                 ),
             ),
@@ -401,7 +401,7 @@ impl Bridge {
                 self.echo.note_received(&clip.sha256, Instant::now());
                 let _ = self.clipboard.send(ClipCommand::Text(clip.text.clone()));
                 self.notify(
-                    &format!("{}에서 텍스트 복사됨", self.label_of(clip.from.as_deref())),
+                    &format!("Text copied from {}", self.label_of(clip.from.as_deref())),
                     &preview(&clip.text),
                 );
             }
@@ -414,12 +414,12 @@ impl Bridge {
                 let _ = self.clipboard.send(ClipCommand::Otp(otp.code.clone()));
                 self.notify(
                     &format!(
-                        "{}에서 인증번호 {} 복사됨",
+                        "{} sent code {} · Copied",
                         self.label_of(otp.from.as_deref()),
                         otp.code
                     ),
                     &format!(
-                        "{}초 뒤 바뀌지 않았으면 삭제됩니다.",
+                        "Clears in {} seconds if unchanged.",
                         clipboard::OTP_LIFETIME.as_secs()
                     ),
                 );
@@ -446,17 +446,17 @@ impl Bridge {
                     {
                         Ok(path) if image => {
                             let _ = clipboard.send(ClipCommand::Image(path));
-                            (format!("{sender}에서 이미지 복사됨"), offer.safe_filename())
+                            (format!("Image copied from {sender}"), offer.safe_filename())
                         }
                         Ok(path) => (
-                            format!("{sender}에서 파일 받음"),
+                            format!("File received from {sender}"),
                             format!(
-                                "{} · 다운로드\\LiteBridge",
+                                "{} · Downloads\\LiteBridge",
                                 path.file_name().unwrap_or_default().to_string_lossy()
                             ),
                         ),
                         Err(e) => (
-                            "파일을 받지 못했습니다".into(),
+                            "Couldn’t receive file".into(),
                             format!("{}: {e}", offer.safe_filename()),
                         ),
                     };
@@ -541,7 +541,7 @@ impl Bridge {
                     .to_json(),
                 ),
                 Err(e) => {
-                    let _ = tx.send(Msg::Notify("파일을 보내지 못했습니다".into(), e));
+                    let _ = tx.send(Msg::Notify("Couldn’t send file".into(), e));
                 }
             }
         });
@@ -551,7 +551,7 @@ impl Bridge {
         match action {
             Action::Enroll { address, name } => {
                 let Some(address) = crate::core::address::HubAddress::parse(&address) else {
-                    self.m.enroll_error = Some("허브 주소를 해석하지 못했습니다. 예: 100.101.102.103 또는 hub.tailnet.ts.net".into());
+                    self.m.enroll_error = Some("Invalid hub address. Try 100.101.102.103 or hub.tailnet.ts.net.".into());
                     return;
                 };
                 let label = if name.trim().is_empty() {
@@ -633,7 +633,7 @@ impl Bridge {
             }
             Action::SetAutostart(on) => {
                 if let Err(e) = platform::set_autostart(on) {
-                    self.notify("자동 실행을 바꾸지 못했습니다", &e);
+                    self.notify("Couldn’t change startup settings", &e);
                 }
                 self.m.autostart = platform::autostart_enabled();
             }
@@ -642,7 +642,7 @@ impl Bridge {
                 self.save_prefs();
             }
             Action::CheckUpdate => {
-                self.m.update_status = "확인 중…".into();
+                self.m.update_status = "Checking…".into();
                 check_update(self.tx.clone(), true);
             }
             Action::OpenUpdatePage => {
@@ -704,7 +704,7 @@ impl Bridge {
             InputEvent::HotkeyRegistered(result) => self.m.hotkey_error = result.err(),
             InputEvent::CaptureStarted(true) => {}
             InputEvent::CaptureStarted(false) => {
-                self.m.control_error = Some("키보드·마우스를 가져오지 못했습니다".into());
+                self.m.control_error = Some("Couldn’t capture keyboard and mouse".into());
                 self.end_control(true);
             }
             InputEvent::Recorded(key) => {
@@ -726,7 +726,7 @@ impl Bridge {
             RecordTarget::Toggle => {
                 if !shortcut.is_usable() {
                     self.m.shortcut_error =
-                        Some("Ctrl, Alt, Win 중 하나와 함께 누르거나 F키를 쓰세요".into());
+                        Some("Use Ctrl, Alt or Win with another key, or use a function key".into());
                     return;
                 }
                 self.m.prefs.phone_shortcuts.retain(|_, s| *s != shortcut);
@@ -736,12 +736,12 @@ impl Bridge {
             RecordTarget::Phone(action) => {
                 if !shortcut.is_usable() {
                     self.m.shortcut_error =
-                        Some("Ctrl, Alt, Win 중 하나와 함께 누르거나 F키를 쓰세요".into());
+                        Some("Use Ctrl, Alt or Win with another key, or use a function key".into());
                     return;
                 }
                 if shortcut == self.m.prefs.toggle_shortcut {
                     self.m.shortcut_error =
-                        Some("조작 전환 단축키와 같은 조합은 쓸 수 없습니다".into());
+                        Some("That shortcut switches control. Choose another.".into());
                     return;
                 }
                 self.m.prefs.phone_shortcuts.retain(|_, s| *s != shortcut);
@@ -764,7 +764,7 @@ impl Bridge {
             return;
         }
         let Some(target) = self.m.control_target() else {
-            self.m.control_error = Some("조작할 휴대폰이 연결되어 있지 않습니다".into());
+            self.m.control_error = Some("No phone available".into());
             return;
         };
         self.m.control_error = None;
@@ -925,7 +925,7 @@ impl Bridge {
             .find(|d| Some(d.id.as_str()) == id)
             .map(|d| d.label.clone())
             .or(id.map(str::to_string))
-            .unwrap_or_else(|| "다른 기기".into())
+            .unwrap_or_else(|| "Another device".into())
     }
 
     fn notify(&self, title: &str, body: &str) {

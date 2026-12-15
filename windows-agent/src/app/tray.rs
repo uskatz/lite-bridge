@@ -98,7 +98,7 @@ impl Tray {
                 let _ = menu.append(&MenuItem::with_id(
                     END_CONTROL,
                     format!(
-                        "{} 조작 끝내기 ({})",
+                        "Stop controlling {} ({})",
                         phone.label,
                         m.prefs.toggle_shortcut.display()
                     ),
@@ -110,7 +110,7 @@ impl Tray {
                 for phone in phones.iter().filter(|p| p.online) {
                     let _ = menu.append(&MenuItem::with_id(
                         format!("{CONTROL_PREFIX}{}", phone.id),
-                        format!("{} 조작하기", phone.label),
+                        format!("Control {}", phone.label),
                         true,
                         None,
                     ));
@@ -118,7 +118,7 @@ impl Tray {
             }
             None => {
                 let _ = menu.append(&MenuItem::new(
-                    "조작할 휴대폰이 연결되어 있지 않음",
+                    "No phone available",
                     false,
                     None,
                 ));
@@ -130,28 +130,28 @@ impl Tray {
         let _ = menu.append(&PredefinedMenuItem::separator());
         let _ = menu.append(&CheckMenuItem::with_id(
             PAUSE,
-            "공유 일시정지",
+            "Pause sharing",
             true,
             m.paused,
             None,
         ));
         let _ = menu.append(&MenuItem::with_id(
             DOWNLOADS,
-            "받은 파일 폴더 열기",
+            "Open received files",
             true,
             None,
         ));
         if let Some(update) = &m.update {
             let _ = menu.append(&MenuItem::with_id(
                 UPDATE,
-                format!("LiteBridge {} 받기…", update.version),
+                format!("Download LiteBridge {}…", update.version),
                 true,
                 None,
             ));
         }
-        let _ = menu.append(&MenuItem::with_id(SETTINGS, "설정…", true, None));
+        let _ = menu.append(&MenuItem::with_id(SETTINGS, "Settings…", true, None));
         let _ = menu.append(&PredefinedMenuItem::separator());
-        let _ = menu.append(&MenuItem::with_id(QUIT, "LiteBridge 종료", true, None));
+        let _ = menu.append(&MenuItem::with_id(QUIT, "Quit LiteBridge", true, None));
         self.icon.set_menu(Some(Box::new(menu)));
     }
 }
