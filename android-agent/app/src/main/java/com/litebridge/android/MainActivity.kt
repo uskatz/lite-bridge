@@ -116,7 +116,7 @@ class MainActivity : Activity() {
         val statusViews = mutableListOf<View>(statusRow, ui.text(hubLine, 13f, p.muted))
         if (account != null) {
             val on = BridgeService.running
-            statusViews += ui.button(if (on) "Turn off LiteBridge" else "Turn on LiteBridge", filled = !on) {
+            statusViews += ui.button(if (on) "Pause sync" else "Resume sync", filled = !on) {
                 if (on) BridgeService.turnOff(this) else BridgeService.turnOn(this)
                 render()
             }
@@ -176,10 +176,10 @@ class MainActivity : Activity() {
         val views = mutableListOf<View>(
             ui.labeled("Hub address", address),
             ui.labeled("Phone name", enrollName),
-            ui.text("Enter the Tailscale address of the device running the hub. The default port is 18420. The hub issues a device token automatically.", 13f, p.muted),
+            ui.text("Enter the Tailscale address of the device running the hub. The default port is 18420. Approve on the home Mac within one minute.", 13f, p.muted),
         )
         enrollError?.let { views += ui.text(it, 14f, p.problem) }
-        views += ui.button(if (enrolling) "Connecting…" else "Connect", filled = true) { if (!enrolling) enroll() }
+        views += ui.button(if (enrolling) "Approve on your home Mac…" else "Connect", filled = true) { if (!enrolling) enroll() }
         return ui.card(*views.toTypedArray())
     }
 
@@ -273,8 +273,11 @@ class MainActivity : Activity() {
             runOnUiThread {
                 enrolling = false
                 result.onSuccess {
-                    prefs.account = it
-                    BridgeService.start(this, reload = true)
+                    val account = it
+                    runCatching { prefs.account = account }.onSuccess {
+                        prefs.enabled = true
+                        BridgeService.start(this, reload = true)
+                    }.onFailure { enrollError = "Android Keystore could not save this connection. Unlock the phone and try again." }
                 }.onFailure { enrollError = it.message }
                 render()
             }

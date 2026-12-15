@@ -2,6 +2,48 @@ package com.litebridge.android
 
 import android.content.Context
 import java.net.URI
+import android.util.Base64
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+private object TokenVault {
+    private const val ALIAS = "LiteBridgeHubTokenV1"
+    private const val TRANSFORM = "AES/GCM/NoPadding"
+
+    @Synchronized
+    private fun key(create: Boolean): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        check(create)
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256).build())
+        return generator.generateKey()
+    }
+
+    fun seal(token: String, fingerprint: String): String {
+        val cipher = Cipher.getInstance(TRANSFORM)
+        cipher.init(Cipher.ENCRYPT_MODE, key(true))
+        cipher.updateAAD(fingerprint.toByteArray())
+        check(cipher.iv.size == 12)
+        return Base64.encodeToString(cipher.iv + cipher.doFinal(token.toByteArray()), Base64.NO_WRAP)
+    }
+
+    fun open(value: String, fingerprint: String): String {
+        val data = Base64.decode(value, Base64.NO_WRAP)
+        val cipher = Cipher.getInstance(TRANSFORM)
+        cipher.init(Cipher.DECRYPT_MODE, key(false), GCMParameterSpec(128, data, 0, 12))
+        cipher.updateAAD(fingerprint.toByteArray())
+        return cipher.doFinal(data, 12, data.size - 12).decodeToString()
+    }
+}
 
 /** Everything needed to reach this device's hub. Written once at enrollment. */
 data class HubAccount(val base: String, val fingerprint: String, val deviceId: String, val token: String) {
@@ -21,22 +63,36 @@ class Prefs(context: Context) {
     var account: HubAccount?
         get() {
             val base = prefs.getString("hubBase", null) ?: return null
+            val fingerprint = prefs.getString("fingerprint", null) ?: return null
+            val sealed = prefs.getString("sealedToken", null)
+            val token = if (sealed != null) {
+                runCatching { TokenVault.open(sealed, fingerprint) }.getOrNull() ?: return null
+            } else {
+                val legacy = prefs.getString("token", null) ?: return null
+                // Migrate only after successful encryption. Never discard an existing usable link.
+                runCatching {
+                    val wrapped = TokenVault.seal(legacy, fingerprint)
+                    prefs.edit().putString("sealedToken", wrapped).remove("token").apply()
+                }
+                legacy
+            }
             return HubAccount(
                 base,
                 prefs.getString("fingerprint", null) ?: return null,
                 prefs.getString("deviceId", null) ?: return null,
-                prefs.getString("token", null) ?: return null,
+                token,
             )
         }
         set(value) {
             prefs.edit().apply {
                 if (value == null) {
-                    remove("hubBase"); remove("fingerprint"); remove("deviceId"); remove("token")
+                    remove("hubBase"); remove("fingerprint"); remove("deviceId"); remove("token"); remove("sealedToken")
                 } else {
                     putString("hubBase", value.base)
                     putString("fingerprint", value.fingerprint)
                     putString("deviceId", value.deviceId)
-                    putString("token", value.token)
+                    putString("sealedToken", TokenVault.seal(value.token, value.fingerprint))
+                    remove("token")
                     putString("hubAddress", value.display)
                 }
             }.apply()

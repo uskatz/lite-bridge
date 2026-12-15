@@ -13,6 +13,10 @@ import android.widget.Toast
 class ShareActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!Prefs(this).enabled) {
+            Toast.makeText(this, "Sync paused. Resume LiteBridge first.", Toast.LENGTH_SHORT).show()
+            return finish()
+        }
         val uris = when (intent.action) {
             Intent.ACTION_SEND -> listOfNotNull(intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java))
             Intent.ACTION_SEND_MULTIPLE -> intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
@@ -64,6 +68,7 @@ class SendClipboardTile : TileService() {
 
 private fun sendToMac(activity: Activity, text: String?) {
     val message = when {
+        !Prefs(activity).enabled -> "Sync paused. Resume LiteBridge first."
         text.isNullOrEmpty() -> "No text to send"
         text.toByteArray().size > BridgeService.MAX_TEXT_BYTES -> "Text exceeds 256 KB"
         else -> {

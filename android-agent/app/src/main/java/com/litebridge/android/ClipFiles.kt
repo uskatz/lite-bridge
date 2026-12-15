@@ -222,6 +222,8 @@ class ClipFileProvider : ContentProvider() {
 
 /** Uploads and downloads clipboard files through the hub's /v1/files store. Blocking; call off the main thread. */
 class HubFiles(private val account: HubAccount, private val client: OkHttpClient) {
+    fun cancelTransfers() = client.dispatcher.cancelAll()
+
     class TransferError(message: String) : Exception(message)
 
     private fun request(id: String) =

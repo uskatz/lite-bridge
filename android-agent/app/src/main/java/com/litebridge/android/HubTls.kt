@@ -60,7 +60,7 @@ object HubTls {
     fun enroll(address: String, label: String): HubAccount {
         val base = Prefs.hubBase(address) ?: throw EnrollException("Invalid hub address. Try 100.101.102.103 or hub.tailnet.ts.net.")
         val trust = PinningTrustManager(null)
-        val client = builder(trust).build()
+        val client = builder(trust).readTimeout(75, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
         val body = JSONObject().put("label", label).put("platform", "android").toString().toRequestBody("application/json".toMediaType())
         val request = Request.Builder().url("$base/v1/enroll").post(body).build()
         val response = try {
@@ -71,7 +71,7 @@ object HubTls {
         val reply = response.use {
             when (it.code) {
                 200 -> JSONObject(it.body!!.string())
-                403 -> throw EnrollException("Registration is closed (LITEBRIDGE_ENROLLMENT=closed).")
+                403 -> throw EnrollException("Not approved. Connect again and approve on the home Mac.")
                 404 -> throw EnrollException("Update the hub to continue.")
                 else -> throw EnrollException("Registration denied (HTTP ${it.code}).")
             }

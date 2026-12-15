@@ -88,8 +88,6 @@ class BridgeService : Service() {
         super.onCreate()
         instance = this
         starting = false
-        // Any start (the app, the tile, a share) means the user wants it on.
-        prefs.enabled = true
         BridgeTile.refresh(this)
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL_STATUS, "Connection status", NotificationManager.IMPORTANCE_MIN))
@@ -134,6 +132,10 @@ class BridgeService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!prefs.enabled) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (link == null || intent?.action == ACTION_RELOAD) restartLink()
         intent?.getStringExtra(EXTRA_FRAME)?.let { link?.send(JSONObject(it)) }
         intent?.getStringExtra(EXTRA_FILE)?.let { sendFile(File(it), intent.getStringExtra(EXTRA_MIME) ?: ClipFiles.mimeFor(it)) }
@@ -170,6 +172,7 @@ class BridgeService : Service() {
         endControl()
         link?.stop()
         link = null
+        files?.cancelTransfers()
         files = null
         client?.dispatcher?.executorService?.shutdown()
         client = null
@@ -194,6 +197,7 @@ class BridgeService : Service() {
     }
 
     private fun onFrame(frame: JSONObject) {
+        if (!prefs.enabled) return
         val features = prefs.features
         when (frame.optString("type")) {
             "HELLO" -> publishDevices(Device.list(frame.optJSONArray("devices")))
@@ -204,7 +208,7 @@ class BridgeService : Service() {
                 val text = frame.optString("text")
                 if (!features.text || text.isEmpty() || text.toByteArray().size > MAX_TEXT_BYTES) return
                 setClip(ClipData.newPlainText("LiteBridge", text))
-                notifyReceived("Text copied from ${labelOf(frame)}", text.lineSequence().first().take(80))
+                notifyReceived("Text copied from ${labelOf(frame)}", "Clipboard updated")
             }
             "CLIP_FILE_OFFER" -> if (features.files) FileOffer.parse(frame)?.let(::receiveFile)
             "CONTROL_MODE" -> if (frame.optBoolean("active")) startControl(labelOf(frame), frame.optJSONObject("udp")) else endControl()
@@ -277,14 +281,14 @@ class BridgeService : Service() {
 
     /** The user copied text in another app. Clips this app wrote never reach here. */
     private fun onCopied(text: String) {
-        if (!prefs.features.text || text.toByteArray().size > MAX_TEXT_BYTES) return
+        if (!prefs.enabled || !prefs.features.text || text.toByteArray().size > MAX_TEXT_BYTES) return
         link?.send(clipText(text))
     }
 
     /** An image copied in another app, streamed from the watcher. Copied into the clip cache, then offered. */
     private fun onCopiedImage(image: ParcelFileDescriptor, mimeType: String) {
         val input = ParcelFileDescriptor.AutoCloseInputStream(image)
-        if (!prefs.features.files) return input.close()
+        if (!prefs.enabled || !prefs.features.files) return input.close()
         io.execute {
             val slot = ClipFiles.newSlot(this, UUID.randomUUID().toString())
             val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(java.util.Date())
@@ -322,6 +326,7 @@ class BridgeService : Service() {
             target
         }
         mainExecutor.execute {
+            if (!prefs.enabled || this.files !== files) return@execute
             result.onFailure { return@execute notifyFile("Couldn’t receive file", it.message ?: "Unknown error", null) }
             val file = result.getOrThrow()
             if (offer.isImage) {
@@ -339,7 +344,7 @@ class BridgeService : Service() {
 
     private fun sendFile(file: File, mimeType: String) {
         val files = files ?: return notifyFile("Couldn’t send file", "Not connected to hub", null)
-        if (!prefs.features.files) return
+        if (!prefs.enabled || !prefs.features.files) return
         io.execute { sendFile(file, mimeType, files) }
     }
 
@@ -358,6 +363,7 @@ class BridgeService : Service() {
                 .put("ts", System.currentTimeMillis())
         }
         mainExecutor.execute {
+            if (!prefs.enabled || this.files !== files) return@execute
             result.onSuccess { link?.send(it) }
                 .onFailure { notifyFile("Couldn’t send file", it.message ?: "Unknown error", null) }
         }
@@ -485,6 +491,7 @@ class BridgeService : Service() {
         fun turnOff(context: Context) {
             Prefs(context).enabled = false
             starting = false
+            instance?.closeLink()
             stop(context)
             BridgeTile.refresh(context)
         }
@@ -497,6 +504,7 @@ class BridgeService : Service() {
 
         /** Sends a frame now if the service runs, otherwise starts it and hands the frame over. */
         fun send(context: Context, frame: JSONObject) {
+            if (!Prefs(context).enabled) return
             instance?.link?.let { return it.send(frame) }
             runCatching {
                 context.startForegroundService(Intent(context, BridgeService::class.java).putExtra(EXTRA_FRAME, frame.toString()))
@@ -505,6 +513,7 @@ class BridgeService : Service() {
 
         /** Uploads a file already copied into the clip cache and offers it to the other devices. */
         fun sendFile(context: Context, prepared: ClipFiles.Prepared) {
+            if (!Prefs(context).enabled) return
             val intent = Intent(context, BridgeService::class.java)
                 .putExtra(EXTRA_FILE, prepared.file.path)
                 .putExtra(EXTRA_MIME, prepared.mimeType)
