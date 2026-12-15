@@ -188,6 +188,7 @@ struct Bridge {
     input: Input,
     clipboard: std::sync::mpsc::Sender<ClipCommand>,
     gate: Arc<Mutex<Gate>>,
+    transfers: tokio::task::JoinSet<()>,
     http: Option<reqwest::Client>,
     echo: EchoGuard,
     m: Model,
@@ -225,6 +226,7 @@ pub fn start(shared: Arc<Shared>) -> UnboundedSender<Msg> {
         input: Input::start(input_tx),
         clipboard: clipboard::spawn(clip_tx, gate.clone()),
         gate,
+        transfers: tokio::task::JoinSet::new(),
         http: link
             .as_ref()
             .map(|l| http::hub_client(&Pin::new(Some(l.fingerprint.clone())))),
@@ -314,6 +316,7 @@ impl Bridge {
     }
 
     fn handle(&mut self, msg: Msg) {
+        while self.transfers.try_join_next().is_some() {}
         match msg {
             Msg::Hub(HubEvent::State(state)) => {
                 // Online dots go stale the moment the socket drops; the next HELLO brings a fresh list.
@@ -333,7 +336,10 @@ impl Bridge {
                 self.m.enrolling = false;
                 match result {
                     Ok(link) => {
-                        prefs::save_link(Some(&link));
+                        if !prefs::save_link(Some(&link)) {
+                            self.m.enroll_error = Some("Windows could not securely save the hub token.".into());
+                            return;
+                        }
                         self.m.prefs.last_address = link.address.display();
                         self.save_prefs();
                         self.configure(Some(link));
@@ -402,22 +408,18 @@ impl Bridge {
                 let _ = self.clipboard.send(ClipCommand::Text(clip.text.clone()));
                 self.notify(
                     &format!("Text copied from {}", self.label_of(clip.from.as_deref())),
-                    &preview(&clip.text),
+                    "Clipboard updated",
                 );
             }
             Inbound::Otp(otp) => {
-                if !self.m.prefs.features.otp {
+                if self.m.paused || !self.m.prefs.features.otp {
                     return;
                 }
                 self.echo
                     .note_received(&frames::sha256_hex(otp.code.as_bytes()), Instant::now());
                 let _ = self.clipboard.send(ClipCommand::Otp(otp.code.clone()));
                 self.notify(
-                    &format!(
-                        "{} sent code {} · Copied",
-                        self.label_of(otp.from.as_deref()),
-                        otp.code
-                    ),
+                    "Verification code copied",
                     &format!(
                         "Clears in {} seconds if unchanged.",
                         clipboard::OTP_LIFETIME.as_secs()
@@ -434,7 +436,7 @@ impl Bridge {
                 let sender = self.label_of(offer.from.as_deref());
                 let (tx, clipboard) = (self.tx.clone(), self.clipboard.clone());
                 self.echo.note_received(&offer.sha256, Instant::now());
-                tokio::spawn(async move {
+                self.transfers.spawn(async move {
                     let image = offer.mime_type.starts_with("image/");
                     let folder = if image {
                         clipboard::new_slot().ok()
@@ -521,12 +523,12 @@ impl Bridge {
         }
     }
 
-    fn send_file(&self, file: PreparedFile) {
+    fn send_file(&mut self, file: PreparedFile) {
         let (Some(client), Some(link)) = (self.http.clone(), self.m.link.clone()) else {
             return;
         };
         let (hub, tx) = (self.hub.clone(), self.tx.clone());
-        tokio::spawn(async move {
+        self.transfers.spawn(async move {
             let id = frames::new_id();
             match http::upload(&client, &link, &id, &file).await {
                 Ok(()) => hub.text(
@@ -573,7 +575,10 @@ impl Bridge {
                 let Some(id) = self.m.link.as_ref().map(|l| l.device_id.clone()) else {
                     return;
                 };
-                prefs::save_link(None);
+                if !prefs::save_link(None) {
+                    self.notify("Could not disconnect", "Windows could not remove the saved token.");
+                    return;
+                }
                 let hub = self.hub.clone();
                 tokio::spawn(async move {
                     hub.text_flushed(Outbound::Remove { id }.to_json()).await;
@@ -596,6 +601,10 @@ impl Bridge {
             }
             Action::TogglePaused => {
                 self.m.paused = !self.m.paused;
+                if self.m.paused {
+                    self.gate.lock().unwrap().paused = true;
+                    self.transfers.abort_all();
+                }
                 self.save_prefs();
             }
             Action::ToggleControl => {
@@ -990,14 +999,4 @@ fn check_update(tx: UnboundedSender<Msg>, manual: bool) {
 /// Files other devices send, other than images, are kept in Downloads\LiteBridge.
 fn downloads_folder() -> Option<std::path::PathBuf> {
     dirs::download_dir().map(|d| d.join("LiteBridge"))
-}
-
-/// One line, cut short, so a long clip does not fill the banner.
-fn preview(text: &str) -> String {
-    let line = text.lines().next().unwrap_or("");
-    if line.chars().count() > 80 {
-        line.chars().take(80).collect::<String>() + "…"
-    } else {
-        line.to_string()
-    }
 }

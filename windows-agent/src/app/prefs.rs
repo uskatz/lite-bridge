@@ -99,29 +99,30 @@ pub fn load_link() -> Option<HubLink> {
     serde_json::from_slice(&platform::unseal(&sealed)?).ok()
 }
 
-pub fn save_link(link: Option<&HubLink>) {
+pub fn save_link(link: Option<&HubLink>) -> bool {
     let path = data_dir().join("hub-link.bin");
     match link {
         Some(link) => match platform::seal(&serde_json::to_vec(link).expect("link serialize")) {
             Some(sealed) => write_atomically(&path, &sealed),
-            None => log::error!("could not seal the hub link"),
+            None => false,
         },
         None => {
-            let _ = std::fs::remove_file(path);
+            std::fs::remove_file(path).map_or_else(|e| e.kind() == std::io::ErrorKind::NotFound, |_| true)
         }
     }
 }
 
-fn write_atomically(path: &std::path::Path, bytes: &[u8]) {
+fn write_atomically(path: &std::path::Path, bytes: &[u8]) -> bool {
     let result = (|| {
         std::fs::create_dir_all(path.parent().expect("data dir"))?;
         let temp = path.with_extension("tmp");
         std::fs::write(&temp, bytes)?;
         std::fs::rename(&temp, path)
     })();
-    if let Err(e) = result {
+    if let Err(e) = &result {
         log::error!("writing {}: {e}", path.display());
     }
+    result.is_ok()
 }
 
 #[cfg(test)]

@@ -130,7 +130,7 @@ impl Tray {
         let _ = menu.append(&PredefinedMenuItem::separator());
         let _ = menu.append(&CheckMenuItem::with_id(
             PAUSE,
-            "Pause sharing",
+            if m.paused { "Resume sync" } else { "Pause sync" },
             true,
             m.paused,
             None,

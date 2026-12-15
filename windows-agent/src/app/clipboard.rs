@@ -207,6 +207,7 @@ impl Watcher {
     }
 
     fn apply(&mut self, command: ClipCommand) {
+        if self.gate.lock().unwrap().paused { return; }
         let result = match command {
             ClipCommand::Text(text) => {
                 self.last_text_hash = Some(sha256_hex(text.as_bytes()));
