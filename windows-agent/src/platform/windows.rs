@@ -136,7 +136,7 @@ unsafe fn run_command(command: InputCommand) {
                     Ok(())
                 } else {
                     Err(format!(
-                        "{}은(는) 다른 앱이 이미 쓰고 있습니다",
+                        "{} is already in use by another app",
                         shortcut.display()
                     ))
                 };
@@ -521,7 +521,7 @@ pub fn set_autostart(on: bool) -> Result<(), String> {
     if status == ERROR_SUCCESS {
         Ok(())
     } else {
-        Err(format!("레지스트리 오류 {status}"))
+        Err(format!("Registry error {status}"))
     }
 }
 

@@ -34,7 +34,7 @@ impl Input {
             }
             InputCommand::BeginCapture(_) => InputEvent::CaptureStarted(false),
             InputCommand::SetHotkey(_) => {
-                InputEvent::HotkeyRegistered(Err("Windows에서만 동작합니다".into()))
+                InputEvent::HotkeyRegistered(Err("Windows only".into()))
             }
             InputCommand::Record { .. } => InputEvent::Recorded(None),
             InputCommand::EndCapture | InputCommand::CancelRecord => return,
@@ -56,7 +56,7 @@ pub fn autostart_enabled() -> bool {
 }
 
 pub fn set_autostart(_on: bool) -> Result<(), String> {
-    Err("Windows에서만 동작합니다".into())
+    Err("Windows only".into())
 }
 
 pub fn clipboard_sequence() -> Option<u32> {
