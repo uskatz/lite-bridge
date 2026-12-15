@@ -8,7 +8,7 @@ cd ${0:A:h}/..
 
 swift build -c release --product LiteBridge
 binary=$(swift build -c release --product LiteBridge --show-bin-path)/LiteBridge
-bundle_id=com.litebridge.mac
+bundle_id=com.litebridge.mac.english
 app=build/LiteBridge.app
 if [[ ${LITEBRIDGE_DEV:-} == 1 ]]; then
   bundle_id=com.litebridge.mac.dev
@@ -52,5 +52,9 @@ cat > "$app/Contents/Info.plist" <<PLIST
 PLIST
 
 identity=${LITEBRIDGE_SIGN_IDENTITY:-$(security find-identity -p codesigning -v | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)}
-codesign --force --options runtime --timestamp --sign "${identity:--}" "$app"
+if [[ -n $identity ]]; then
+  codesign --force --options runtime --timestamp --sign "$identity" "$app"
+else
+  codesign --force --sign - "$app"
+fi
 print "built $app (signed: ${identity:-ad hoc})"
