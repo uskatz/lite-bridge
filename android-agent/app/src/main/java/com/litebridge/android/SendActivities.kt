@@ -9,7 +9,7 @@ import android.util.Log
 import android.service.quicksettings.TileService
 import android.widget.Toast
 
-/** Share-sheet target "Mac으로 보내기": text goes as a clip, files and images upload through the hub. */
+/** Share-sheet target "Send to computer": text goes as a clip, files and images upload through the hub. */
 class ShareActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,10 +29,10 @@ class ShareActivity : Activity() {
             runOnUiThread {
                 val message = result.fold(
                     onSuccess = { prepared ->
-                        if (prepared == null) "보낼 파일을 읽지 못했습니다"
-                        else "${prepared.file.name} 보내는 중".also { BridgeService.sendFile(this, prepared) }
+                        if (prepared == null) "Can’t read the selected file"
+                        else "Sending ${prepared.file.name}".also { BridgeService.sendFile(this, prepared) }
                     },
-                    onFailure = { it.message ?: "파일을 읽지 못했습니다" },
+                    onFailure = { it.message ?: "Can’t read file" },
                 )
                 Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
                 finish()
@@ -64,11 +64,11 @@ class SendClipboardTile : TileService() {
 
 private fun sendToMac(activity: Activity, text: String?) {
     val message = when {
-        text.isNullOrEmpty() -> "보낼 텍스트가 없습니다"
-        text.toByteArray().size > BridgeService.MAX_TEXT_BYTES -> "텍스트가 256KB를 넘습니다"
+        text.isNullOrEmpty() -> "No text to send"
+        text.toByteArray().size > BridgeService.MAX_TEXT_BYTES -> "Text exceeds 256 KB"
         else -> {
             BridgeService.send(activity, BridgeService.clipText(text))
-            "Mac으로 보냈습니다"
+            "Sent to computer"
         }
     }
     Toast.makeText(activity, message, Toast.LENGTH_SHORT).show()

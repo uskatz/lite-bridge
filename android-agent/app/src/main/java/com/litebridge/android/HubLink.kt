@@ -146,7 +146,7 @@ class HubLink(
                 val frame = runCatching { JSONObject(text) }.getOrNull() ?: return@post
                 if (frame.optString("type") == "HELLO") {
                     val protocol = frame.optInt("protocol", 1)
-                    if (protocol != HubTls.PROTOCOL) return@post halt("허브(프로토콜 $protocol)와 앱 버전이 맞지 않습니다. 업데이트가 필요합니다")
+                    if (protocol != HubTls.PROTOCOL) return@post halt("Hub protocol $protocol is incompatible. Update required.")
                     onHello(frame)
                 }
                 onFrame(frame)
@@ -160,7 +160,7 @@ class HubLink(
                 if (socket !== self) return@post
                 when {
                     response?.code == 401 -> halt(REMOVED)
-                    generateSequence(t) { it.cause }.any { it is HubTls.WrongCertificate } -> halt("허브 인증서가 등록할 때와 다릅니다")
+                    generateSequence(t) { it.cause }.any { it is HubTls.WrongCertificate } -> halt("Hub certificate has changed since registration")
                     else -> scheduleRetry(t.message ?: t.javaClass.simpleName)
                 }
             }.let {}
@@ -170,10 +170,10 @@ class HubLink(
                 webSocket.close(1000, null)
                 if (socket !== self) return@post
                 when (code) {
-                    1000 -> if (paused) idle() else scheduleRetry("연결 종료 (1000)")
+                    1000 -> if (paused) idle() else scheduleRetry("Connection closed (1000)")
                     4401 -> halt(REMOVED)
-                    4000 -> scheduleRetry("다른 연결로 대체되었습니다")
-                    else -> scheduleRetry("연결 종료 ($code)")
+                    4000 -> scheduleRetry("Another connection took over")
+                    else -> scheduleRetry("Connection closed ($code)")
                 }
             }.let {}
         })
@@ -206,7 +206,7 @@ class HubLink(
         socket = null
         val now = System.currentTimeMillis()
         outbox.removeAll { now - it.first > OUTBOX_TTL_MS }
-        if (outbox.isNotEmpty()) return scheduleRetry("보낼 항목이 남았습니다")
+        if (outbox.isNotEmpty()) return scheduleRetry("Items still waiting to send")
         if (wakeLock?.isHeld == true) wakeLock.release()
         onState(State.Paused)
     }
@@ -243,6 +243,6 @@ class HubLink(
         private const val LONG_PING_S = 270L
         private const val DELIVERY_WAKE_MS = 20_000L
         private val CLIP_TYPES = setOf("CLIP_TEXT", "CLIP_FILE_OFFER")
-        const val REMOVED = "이 기기는 허브에서 삭제되었습니다"
+        const val REMOVED = "This device was removed from the hub"
     }
 }

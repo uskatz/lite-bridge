@@ -29,7 +29,7 @@ class ClipWatcherService : IClipWatcher.Stub() {
     private val listenerBinder = object : Binder() {
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
             if (code != FIRST_CALL_TRANSACTION) return super.onTransact(code, data, reply, flags)
-            runCatching { onChanged() }.onFailure { callback?.onError("클립보드를 읽지 못했습니다: ${it.cause ?: it}") }
+            runCatching { onChanged() }.onFailure { callback?.onError("Can’t read clipboard: ${it.cause ?: it}") }
             return true
         }
     }.apply { attachInterface(null, LISTENER_DESCRIPTOR) }
@@ -65,10 +65,10 @@ class ClipWatcherService : IClipWatcher.Stub() {
     override fun input(packet: ByteArray) {
         if (packet.size >= 3 && packet[0].toInt() == PHONE_KEY) {
             val keyCode = (packet[1].toInt() and 0xFF) shl 8 or (packet[2].toInt() and 0xFF)
-            runCatching { PhoneKeys.press(keyCode) }.onFailure { callback?.onError("휴대폰 키를 누르지 못했습니다: $it") }
+            runCatching { PhoneKeys.press(keyCode) }.onFailure { callback?.onError("Can’t send phone key: $it") }
             return
         }
-        runCatching { input.handle(packet) }.onFailure { callback?.onError("입력 장치를 만들지 못했습니다: $it") }
+        runCatching { input.handle(packet) }.onFailure { callback?.onError("Can’t create input device: $it") }
     }
 
     override fun endInput() = input.close()

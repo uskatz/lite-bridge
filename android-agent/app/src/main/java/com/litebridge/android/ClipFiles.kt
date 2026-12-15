@@ -119,10 +119,10 @@ object ClipFiles {
             val uri = uris.single()
             val target = File(slot, nameOf(uri, 0))
             val size = resolver.openInputStream(uri)?.use { copyCapped(it, target) } ?: return null
-            if (size > MAX_BYTES) throw HubFiles.TransferError("파일이 50MB를 넘습니다")
+            if (size > MAX_BYTES) throw HubFiles.TransferError("File exceeds 50 MB")
             return Prepared(target, resolver.getType(uri) ?: mimeFor(target.name))
         }
-        val target = File(slot, "파일 ${uris.size}개.zip")
+        val target = File(slot, "${uris.size} files.zip")
         val used = mutableSetOf<String>()
         java.util.zip.ZipOutputStream(target.outputStream().buffered()).use { zip ->
             uris.forEachIndexed { index, uri ->
@@ -133,10 +133,10 @@ object ClipFiles {
                     input.copyTo(zip)
                     zip.closeEntry()
                 }
-                if (target.length() > MAX_BYTES) throw HubFiles.TransferError("파일이 50MB를 넘습니다")
+                if (target.length() > MAX_BYTES) throw HubFiles.TransferError("File exceeds 50 MB")
             }
         }
-        if (target.length() > MAX_BYTES) throw HubFiles.TransferError("파일이 50MB를 넘습니다")
+        if (target.length() > MAX_BYTES) throw HubFiles.TransferError("File exceeds 50 MB")
         return Prepared(target, "application/zip")
     }
 
@@ -230,20 +230,20 @@ class HubFiles(private val account: HubAccount, private val client: OkHttpClient
     fun upload(id: String, file: File, mimeType: String) {
         val body = file.asRequestBody(mimeType.toMediaTypeOrNull())
         client.newCall(request(id).post(body).build()).execute().use {
-            if (!it.isSuccessful) throw TransferError("업로드 실패 (HTTP ${it.code})")
+            if (!it.isSuccessful) throw TransferError("Upload failed (HTTP ${it.code})")
         }
     }
 
     /** Downloads into [target] and checks the announced size and hash. */
     fun download(offer: FileOffer, target: File) {
         client.newCall(request(offer.id).get().build()).execute().use { response ->
-            if (!response.isSuccessful) throw TransferError("다운로드 실패 (HTTP ${response.code})")
+            if (!response.isSuccessful) throw TransferError("Download failed (HTTP ${response.code})")
             val size = ClipFiles.copyCapped(response.body!!.byteStream(), target)
-            if (size > ClipFiles.MAX_BYTES) throw TransferError("파일이 50MB를 넘습니다")
+            if (size > ClipFiles.MAX_BYTES) throw TransferError("File exceeds 50 MB")
         }
         if (ClipFiles.sha256(target) != offer.sha256) {
             target.delete()
-            throw TransferError("파일 해시가 맞지 않습니다")
+            throw TransferError("File checksum mismatch")
         }
     }
 }

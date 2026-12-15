@@ -52,9 +52,9 @@ class BridgeTile : TileService() {
         tile.state = if (on) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = "LiteBridge"
         tile.subtitle = when {
-            !linked -> "허브 연결 필요"
-            !on -> "꺼짐"
-            !BridgeService.running -> "켜는 중…"
+            !linked -> "Hub required"
+            !on -> "Off"
+            !BridgeService.running -> "Starting…"
             else -> BridgeService.status.short
         }
         tile.updateTile()

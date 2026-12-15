@@ -39,7 +39,7 @@ object Updates {
         private set
     var listener: (() -> Unit)? = null
 
-    private const val LATEST = "https://api.github.com/repos/hongmono/lite-bridge/releases/latest"
+    private const val LATEST = "https://api.github.com/repos/uskatz/lite-bridge/releases/latest"
     private val client by lazy { OkHttpClient() }
 
     fun current(context: Context): String = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
@@ -54,7 +54,7 @@ object Updates {
             val result = runCatching {
                 val request = Request.Builder().url(LATEST).header("Accept", "application/vnd.github+json").build()
                 client.newCall(request).execute().use { response ->
-                    check(response.isSuccessful) { "GitHub 응답 ${response.code}" }
+                    check(response.isSuccessful) { "GitHub returned ${response.code}" }
                     newer(response.body!!.string(), current)
                 }
             }
@@ -63,7 +63,7 @@ object Updates {
                 publish(update?.let { State.Available(it) } ?: State.UpToDate)
                 update?.let(onFound)
             }.onFailure {
-                publish(if (quietly) previous else State.Failed("업데이트를 확인하지 못했습니다: ${it.message}"))
+                publish(if (quietly) previous else State.Failed("Update check failed: ${it.message}"))
             }
         }
     }
@@ -80,7 +80,7 @@ object Updates {
         val update = installable ?: return
         val app = context.applicationContext
         if (!app.packageManager.canRequestPackageInstalls()) {
-            publish(State.Failed("'알 수 없는 앱 설치'를 허용한 뒤 다시 누르세요.", update))
+            publish(State.Failed("Allow ‘Install unknown apps’ and try again.", update))
             app.startActivity(
                 Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:${app.packageName}"))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -92,12 +92,12 @@ object Updates {
             runCatching {
                 val apk = File(app.cacheDir, "update.apk")
                 client.newCall(Request.Builder().url(update.url).build()).execute().use { response ->
-                    check(response.isSuccessful) { "내려받기 실패 ${response.code}" }
+                    check(response.isSuccessful) { "Download failed (HTTP ${response.code})" }
                     apk.outputStream().use { response.body!!.byteStream().copyTo(it) }
                 }
-                check(apk.length() == update.size) { "내려받은 파일 크기가 다릅니다" }
+                check(apk.length() == update.size) { "Downloaded file size doesn’t match" }
                 commit(app, apk)
-            }.onFailure { publish(State.Failed("업데이트하지 못했습니다: ${it.message}", update)) }
+            }.onFailure { publish(State.Failed("Update failed: ${it.message}", update)) }
         }
     }
 
@@ -168,7 +168,7 @@ class UpdateResult : BroadcastReceiver() {
                 intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
                     ?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             PackageInstaller.STATUS_SUCCESS -> Unit
-            else -> Updates.failed("업데이트하지 못했습니다: ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "알 수 없는 오류"}")
+            else -> Updates.failed("Update failed: ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Unknown error"}")
         }
     }
 }

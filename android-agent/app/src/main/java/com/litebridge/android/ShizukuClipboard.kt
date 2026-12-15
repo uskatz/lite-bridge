@@ -22,12 +22,12 @@ class ShizukuClipboard(
     private val onState: (State) -> Unit,
 ) {
     enum class State(val detail: String) {
-        NOT_INSTALLED("Shizuku 앱을 설치하면 복사만 해도 Mac으로 보냅니다"),
-        NOT_RUNNING("Shizuku 앱에서 서비스를 시작하세요"),
-        NO_PERMISSION("Shizuku 권한을 허용하세요"),
-        STARTING("감시를 시작하는 중"),
-        WATCHING("텍스트와 이미지를 복사하면 바로 Mac으로 보냅니다"),
-        FAILED("감시를 시작하지 못했습니다"),
+        NOT_INSTALLED("Install Shizuku to send copied items automatically"),
+        NOT_RUNNING("Start the service in Shizuku"),
+        NO_PERMISSION("Grant Shizuku permission"),
+        STARTING("Starting clipboard monitor"),
+        WATCHING("Copied text and images are sent automatically"),
+        FAILED("Couldn’t start clipboard monitor"),
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -90,7 +90,7 @@ class ShizukuClipboard(
 
     /** Null when the watcher is not running; otherwise "" on success or what failed. */
     fun grantNotificationAccess(listener: String): String? =
-        watcher?.let { runCatching { it.grantNotificationAccess(context.packageName, listener) }.getOrElse { e -> e.message ?: "실패" } }
+        watcher?.let { runCatching { it.grantNotificationAccess(context.packageName, listener) }.getOrElse { e -> e.message ?: "Failed" } }
 
     /** False when Shizuku is not watching, so there is nothing to type into the phone with. */
     fun input(packet: ByteArray): Boolean = watcher?.let { runCatching { it.input(packet) }.isSuccess } ?: false

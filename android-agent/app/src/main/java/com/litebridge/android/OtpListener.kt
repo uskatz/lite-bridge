@@ -28,7 +28,7 @@ class OtpListener : NotificationListenerService() {
         lastCode = code
         lastCodeAt = now
 
-        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipFiles.tagged(ClipData.newPlainText("인증번호", code), sensitive = true))
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipFiles.tagged(ClipData.newPlainText("Verification code", code), sensitive = true))
         BridgeService.send(
             this,
             JSONObject().put("type", "OTP_DETECTED").put("code", code).put("sourceApp", sbn.packageName).put("ts", now),

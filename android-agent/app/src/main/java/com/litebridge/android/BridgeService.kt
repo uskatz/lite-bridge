@@ -92,12 +92,12 @@ class BridgeService : Service() {
         prefs.enabled = true
         BridgeTile.refresh(this)
         val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL_STATUS, "연결 상태", NotificationManager.IMPORTANCE_MIN))
-        manager.createNotificationChannel(NotificationChannel(CHANNEL_FILES, "파일", NotificationManager.IMPORTANCE_DEFAULT))
-        manager.createNotificationChannel(NotificationChannel(CHANNEL_RECEIVED, "받은 클립보드", NotificationManager.IMPORTANCE_DEFAULT))
-        manager.createNotificationChannel(NotificationChannel(CHANNEL_SETUP, "설정 필요", NotificationManager.IMPORTANCE_HIGH))
-        manager.createNotificationChannel(NotificationChannel(CHANNEL_UPDATES, "업데이트", NotificationManager.IMPORTANCE_DEFAULT))
-        startForeground(NOTIFICATION_ID, statusNotification("허브에 연결 중…"), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        manager.createNotificationChannel(NotificationChannel(CHANNEL_STATUS, "Connection status", NotificationManager.IMPORTANCE_MIN))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL_FILES, "Files", NotificationManager.IMPORTANCE_DEFAULT))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL_RECEIVED, "Clipboard received", NotificationManager.IMPORTANCE_DEFAULT))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL_SETUP, "Setup required", NotificationManager.IMPORTANCE_HIGH))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL_UPDATES, "Updates", NotificationManager.IMPORTANCE_DEFAULT))
+        startForeground(NOTIFICATION_ID, statusNotification("Connecting to hub…"), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkCallback)
         registerReceiver(screenReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -122,8 +122,8 @@ class BridgeService : Service() {
                 )
                 val notification = Notification.Builder(this@BridgeService, CHANNEL_UPDATES)
                     .setSmallIcon(R.drawable.ic_stat)
-                    .setContentTitle("LiteBridge ${update.version} 업데이트")
-                    .setContentText("눌러서 설치하세요")
+                    .setContentTitle("LiteBridge ${update.version} update")
+                    .setContentText("Tap to install")
                     .setContentIntent(open)
                     .setAutoCancel(true)
                     .build()
@@ -159,7 +159,7 @@ class BridgeService : Service() {
 
     private fun restartLink() {
         closeLink()
-        val account = prefs.account ?: return publish(Status("허브 연결이 필요합니다", Status.Tone.PROBLEM, short = "허브 연결 필요"))
+        val account = prefs.account ?: return publish(Status("Connect to a hub", Status.Tone.PROBLEM, short = "Hub required"))
         val client = HubTls.client(account).also { client = it }
         files = HubFiles(account, client)
         // Started with the screen off (boot, or Android restarting the service): stay paused until it turns on.
@@ -178,13 +178,13 @@ class BridgeService : Service() {
 
     private fun onState(state: HubLink.State) = publish(
         when (state) {
-            HubLink.State.Connecting -> Status("허브에 연결 중…", Status.Tone.PENDING, short = "연결 중…")
+            HubLink.State.Connecting -> Status("Connecting to hub…", Status.Tone.PENDING, short = "Connecting…")
             is HubLink.State.Connected ->
-                if (state.peers.isEmpty()) Status("허브 연결됨 · 다른 기기 대기 중", Status.Tone.PENDING, short = "기기 대기 중")
-                else Status("연결됨: ${state.peers.joinToString()}", Status.Tone.OK, short = "연결됨")
-            is HubLink.State.Waiting -> Status("재연결 대기: ${state.reason}", Status.Tone.PROBLEM, short = "재연결 대기")
-            is HubLink.State.Stopped -> Status(state.reason, Status.Tone.PROBLEM, stopped = true, short = "확인 필요")
-            HubLink.State.Paused -> Status("화면 꺼짐 · 절전 대기 (화면을 켜면 다시 연결)", Status.Tone.OK, short = "절전 대기")
+                if (state.peers.isEmpty()) Status("Connected to hub · Waiting for devices", Status.Tone.PENDING, short = "Waiting for devices")
+                else Status("Connected: ${state.peers.joinToString()}", Status.Tone.OK, short = "Connected")
+            is HubLink.State.Waiting -> Status("Waiting to reconnect: ${state.reason}", Status.Tone.PROBLEM, short = "Waiting to reconnect")
+            is HubLink.State.Stopped -> Status(state.reason, Status.Tone.PROBLEM, stopped = true, short = "Action required")
+            HubLink.State.Paused -> Status("Screen off · Reconnecting when screen wakes", Status.Tone.OK, short = "Power saving")
         },
     ).also {
         if (state !is HubLink.State.Connected) {
@@ -198,13 +198,13 @@ class BridgeService : Service() {
         when (frame.optString("type")) {
             "HELLO" -> publishDevices(Device.list(frame.optJSONArray("devices")))
             "DEVICE_JOINED" -> frame.optJSONObject("device")?.let {
-                notifyReceived("새 기기가 허브에 연결됨", "${it.optString("label")}이(가) 허브에 등록되었습니다. 모르는 기기면 LiteBridge에서 삭제하세요.")
+                notifyReceived("New device connected", "${it.optString("label")} joined the hub. Remove it in LiteBridge if you don’t recognize it.")
             }
             "CLIP_TEXT" -> {
                 val text = frame.optString("text")
                 if (!features.text || text.isEmpty() || text.toByteArray().size > MAX_TEXT_BYTES) return
                 setClip(ClipData.newPlainText("LiteBridge", text))
-                notifyReceived("${labelOf(frame)}에서 텍스트 복사됨", text.lineSequence().first().take(80))
+                notifyReceived("Text copied from ${labelOf(frame)}", text.lineSequence().first().take(80))
             }
             "CLIP_FILE_OFFER" -> if (features.files) FileOffer.parse(frame)?.let(::receiveFile)
             "CONTROL_MODE" -> if (frame.optBoolean("active")) startControl(labelOf(frame), frame.optJSONObject("udp")) else endControl()
@@ -213,7 +213,7 @@ class BridgeService : Service() {
 
     private fun labelOf(frame: JSONObject): String {
         val id = frame.optString("from")
-        return devices.firstOrNull { it.id == id }?.label ?: id.ifEmpty { "다른 기기" }
+        return devices.firstOrNull { it.id == id }?.label ?: id.ifEmpty { "Another device" }
     }
 
     /** Another device's keyboard and mouse drive this phone through the Shizuku watcher's virtual device. */
@@ -248,8 +248,8 @@ class BridgeService : Service() {
         }
         val notification = Notification.Builder(this, CHANNEL_STATUS)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("${label}에서 조작 중")
-            .setContentText("Mac의 키보드와 마우스로 이 휴대폰을 조작하고 있습니다")
+            .setContentTitle("Controlled by ${label}")
+            .setContentText("Your computer’s keyboard and mouse are controlling this phone")
             .setOngoing(true)
             .build()
         getSystemService(NotificationManager::class.java).notify(CONTROL_ID, notification)
@@ -272,7 +272,7 @@ class BridgeService : Service() {
     private fun controlUnavailable() {
         if (warnedNoShizuku) return
         warnedNoShizuku = true
-        notifyReceived("키보드·마우스 조작을 받을 수 없습니다", "Shizuku를 켜야 다른 기기에서 이 휴대폰을 조작할 수 있습니다.")
+        notifyReceived("Keyboard and mouse control unavailable", "Start Shizuku to control this phone from another device.")
     }
 
     /** The user copied text in another app. Clips this app wrote never reach here. */
@@ -289,13 +289,13 @@ class BridgeService : Service() {
             val slot = ClipFiles.newSlot(this, UUID.randomUUID().toString())
             val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(java.util.Date())
             val extension = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType) ?: "png"
-            val target = File(slot, "이미지-$stamp.$extension")
+            val target = File(slot, "Image-$stamp.$extension")
             val size = runCatching { input.use { ClipFiles.copyCapped(it, target) } }.getOrDefault(0L)
             when {
                 size == 0L -> slot.deleteRecursively()
                 size > ClipFiles.MAX_BYTES -> {
                     slot.deleteRecursively()
-                    mainExecutor.execute { notifyFile("이미지를 보내지 못했습니다", "50MB를 넘습니다", null) }
+                    mainExecutor.execute { notifyFile("Couldn’t send image", "Exceeds 50 MB", null) }
                 }
                 else -> sendFile(target, mimeType)
             }
@@ -310,7 +310,7 @@ class BridgeService : Service() {
     /** Images go to the clipboard. Other files land in Download/LiteBridge with a notification to open them. */
     private fun receiveFile(offer: FileOffer) {
         val files = files ?: return
-        val sender = devices.firstOrNull { it.id == offer.from }?.label ?: offer.from.ifEmpty { "다른 기기" }
+        val sender = devices.firstOrNull { it.id == offer.from }?.label ?: offer.from.ifEmpty { "Another device" }
         io.execute { receiveFile(offer, files, sender) }
     }
 
@@ -322,23 +322,23 @@ class BridgeService : Service() {
             target
         }
         mainExecutor.execute {
-            result.onFailure { return@execute notifyFile("파일을 받지 못했습니다", it.message ?: "알 수 없는 오류", null) }
+            result.onFailure { return@execute notifyFile("Couldn’t receive file", it.message ?: "Unknown error", null) }
             val file = result.getOrThrow()
             if (offer.isImage) {
                 setClip(ClipData.newUri(contentResolver, file.name, ClipFileProvider.uriFor(this, file)))
-                notifyReceived("${sender}에서 이미지 복사됨", file.name)
+                notifyReceived("Image copied from ${sender}", file.name)
                 return@execute
             }
             val saved = runCatching { ClipFiles.saveToDownloads(this, file, offer.mimeType) }.getOrNull()
-            if (saved == null) return@execute notifyFile("파일을 저장하지 못했습니다", file.name, null)
+            if (saved == null) return@execute notifyFile("Couldn’t save file", file.name, null)
             val open = Intent(Intent.ACTION_VIEW).setDataAndType(saved, offer.mimeType)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            notifyFile("${sender}에서 파일 받음", "${file.name} · 다운로드/LiteBridge", Intent.createChooser(open, file.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            notifyFile("File received from ${sender}", "${file.name} · Downloads/LiteBridge", Intent.createChooser(open, file.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 
     private fun sendFile(file: File, mimeType: String) {
-        val files = files ?: return notifyFile("파일을 보내지 못했습니다", "허브에 연결되어 있지 않습니다", null)
+        val files = files ?: return notifyFile("Couldn’t send file", "Not connected to hub", null)
         if (!prefs.features.files) return
         io.execute { sendFile(file, mimeType, files) }
     }
@@ -359,7 +359,7 @@ class BridgeService : Service() {
         }
         mainExecutor.execute {
             result.onSuccess { link?.send(it) }
-                .onFailure { notifyFile("파일을 보내지 못했습니다", it.message ?: "알 수 없는 오류", null) }
+                .onFailure { notifyFile("Couldn’t send file", it.message ?: "Unknown error", null) }
         }
     }
 
@@ -390,8 +390,8 @@ class BridgeService : Service() {
         val launch = packageManager.getLaunchIntentForPackage(ShizukuClipboard.PACKAGE) ?: return
         val notification = Notification.Builder(this, CHANNEL_SETUP)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("Shizuku를 다시 시작하세요")
-            .setContentText("재부팅하면 Shizuku가 꺼집니다. 켜야 복사만 해도 다른 기기로 보냅니다.")
+            .setContentTitle("Restart Shizuku")
+            .setContentText("Shizuku stops after a restart. Start it again to send copied items automatically.")
             .setContentIntent(PendingIntent.getActivity(this, 1, launch, PendingIntent.FLAG_IMMUTABLE))
             .setAutoCancel(true)
             .build()
@@ -550,6 +550,6 @@ data class Status(val text: String, val tone: Tone, val stopped: Boolean = false
     enum class Tone { OK, PENDING, PROBLEM, OFF }
 
     companion object {
-        val STOPPED = Status("중지됨", Tone.OFF, short = "꺼짐")
+        val STOPPED = Status("Stopped", Tone.OFF, short = "Off")
     }
 }
