@@ -31,20 +31,20 @@ impl std::fmt::Display for EnrollError {
         match self {
             EnrollError::Closed => write!(
                 f,
-                "허브가 새 기기 등록을 막아 두었습니다 (LITEBRIDGE_ENROLLMENT=closed)."
+                "Registration is closed (LITEBRIDGE_ENROLLMENT=closed)."
             ),
             EnrollError::HubTooOld => write!(
                 f,
-                "허브가 Windows 기기를 모릅니다. 허브를 최신 버전으로 다시 빌드하세요."
+                "This hub doesn’t recognize Windows devices. Rebuild the latest hub."
             ),
             EnrollError::Outdated(hub) => write!(
                 f,
-                "허브 버전(프로토콜 {hub})이 앱({PROTOCOL_VERSION})과 다릅니다. 둘 다 최신으로 업데이트하세요."
+                "Hub protocol {hub} differs from app protocol {PROTOCOL_VERSION}. Update both."
             ),
-            EnrollError::Http(status) => write!(f, "허브가 등록을 거절했습니다 (HTTP {status})."),
+            EnrollError::Http(status) => write!(f, "Registration denied (HTTP {status})."),
             EnrollError::Unreachable(reason) => write!(
                 f,
-                "허브에 연결하지 못했습니다. Tailscale이 켜져 있고 주소가 맞는지 확인하세요.\n{reason}"
+                "Can’t connect. Check Tailscale and the hub address.\n{reason}"
             ),
         }
     }
@@ -83,7 +83,7 @@ pub async fn enroll(address: &HubAddress, label: &str) -> Result<HubLink, Enroll
     }
     let fingerprint = pin
         .seen()
-        .ok_or_else(|| EnrollError::Unreachable("TLS 인증서를 받지 못했습니다".into()))?;
+        .ok_or_else(|| EnrollError::Unreachable("No TLS certificate received".into()))?;
     Ok(HubLink {
         address: address.clone(),
         fingerprint,
@@ -107,7 +107,7 @@ impl PreparedFile {
         let size = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
         if size > MAX_FILE_BYTES {
             return Err(format!(
-                "50MB를 넘는 파일은 보내지 않습니다 ({:.1}MB)",
+                "Files over 50 MB can’t be sent ({:.1} MB)",
                 size as f64 / 1_048_576.0
             ));
         }
@@ -178,7 +178,7 @@ pub async fn upload(
         .map_err(|e| error_chain(&e))?;
     match response.status().as_u16() {
         200 => Ok(()),
-        status => Err(format!("허브 응답 {status}")),
+        status => Err(format!("Hub response {status}")),
     }
 }
 
@@ -196,11 +196,11 @@ pub async fn download(
         .await
         .map_err(|e| error_chain(&e))?;
     if response.status().as_u16() != 200 {
-        return Err(format!("허브 응답 {}", response.status().as_u16()));
+        return Err(format!("Hub response {}", response.status().as_u16()));
     }
     let bytes = response.bytes().await.map_err(|e| error_chain(&e))?;
     if bytes.len() as u64 > MAX_FILE_BYTES || hex(&Sha256::digest(&bytes)) != offer.sha256 {
-        return Err("받은 파일의 해시가 맞지 않습니다".into());
+        return Err("File checksum mismatch".into());
     }
     tokio::fs::create_dir_all(folder)
         .await
@@ -241,7 +241,7 @@ pub async fn latest_release() -> Result<String, String> {
         .await
         .map_err(|e| error_chain(&e))?;
     if !response.status().is_success() {
-        return Err(format!("GitHub 응답 {}", response.status().as_u16()));
+        return Err(format!("GitHub returned {}", response.status().as_u16()));
     }
     response.text().await.map_err(|e| e.to_string())
 }

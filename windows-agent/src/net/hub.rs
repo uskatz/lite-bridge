@@ -36,11 +36,11 @@ pub enum Stop {
 impl Stop {
     pub fn message(&self) -> String {
         match self {
-            Stop::Removed => "이 기기는 허브에서 삭제되었습니다".into(),
+            Stop::Removed => "This device was removed from the hub".into(),
             Stop::Outdated(hub) => {
-                format!("허브(프로토콜 {hub})와 앱 버전이 맞지 않습니다. 업데이트가 필요합니다")
+                format!("Hub protocol {hub} is incompatible. Update required.")
             }
-            Stop::WrongCertificate => "허브 인증서가 등록할 때와 다릅니다".into(),
+            Stop::WrongCertificate => "Hub certificate has changed since registration".into(),
         }
     }
 }
@@ -198,7 +198,7 @@ async fn session(
 ) -> Ended {
     let pin = Pin::new(Some(link.fingerprint.clone()));
     let mut ws = match timeout(Duration::from_secs(15), connect(link, &pin)).await {
-        Err(_) => return Ended::Retry("연결 시간이 초과되었습니다".into()),
+        Err(_) => return Ended::Retry("Connection timed out".into()),
         Ok(Err(_)) if pin.rejected() => return Ended::Stop(Stop::WrongCertificate),
         Ok(Err(WsError::Http(response))) if response.status().as_u16() == 401 => {
             return Ended::Stop(Stop::Removed);
@@ -213,7 +213,7 @@ async fn session(
         tokio::select! {
             _ = sleep_until_instant(deadline) => {
                 if pong_due.is_some() {
-                    return Ended::Retry("허브가 응답하지 않습니다".into());
+                    return Ended::Retry("Hub isn’t responding".into());
                 }
                 if let Err(e) = ws.send(Message::Ping(Vec::new().into())).await {
                     return Ended::Retry(e.to_string());
@@ -222,7 +222,7 @@ async fn session(
                 next_ping = Instant::now() + PING_EVERY;
             }
             incoming = ws.next() => match incoming {
-                None => return Ended::Retry("연결이 끊겼습니다".into()),
+                None => return Ended::Retry("Connection lost".into()),
                 Some(Err(e)) => return Ended::Retry(e.to_string()),
                 Some(Ok(Message::Text(text))) => {
                     let Some(frame) = Inbound::parse(text.as_str()) else { continue };
@@ -243,7 +243,7 @@ async fn session(
                     if frame.as_ref().map(|f| f.code) == Some(CloseCode::Library(4401)) {
                         return Ended::Stop(Stop::Removed);
                     }
-                    return Ended::Retry(frame.map(|f| format!("허브가 연결을 닫았습니다 ({})", u16::from(f.code))).unwrap_or_else(|| "허브가 연결을 닫았습니다".into()));
+                    return Ended::Retry(frame.map(|f| format!("Hub closed the connection ({})", u16::from(f.code))).unwrap_or_else(|| "Hub closed the connection".into()));
                 }
                 Some(Ok(_)) => {}
             },
