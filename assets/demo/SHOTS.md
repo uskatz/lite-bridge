@@ -1,88 +1,30 @@
-# 데모 GIF 촬영 목록
+# Recording the English demos
 
-README 맨 위에 넣을 GIF입니다. 합쳐서 30초 이하, 각각 8MB 미만이 목표입니다.
+Aim for less than 30 seconds total and under 8 MB per GIF. The original recordings used Android 15, Shizuku, a development Mac app and a separate demo hub. Disable the emulator’s own clipboard sharing before testing.
 
-> **현재 상태 (2026-12-10).** `demo-otp.gif`와 `demo-clipboard.gif`는 Android 15 에뮬레이터에서 실제 앱으로 녹화해 넣었습니다. Mac 쪽은 개발용 LiteBridge 앱, 폰 쪽은 0.5.2 APK와 Shizuku를 쓰고, 둘 다 Mac에 따로 띄운 데모 허브에 붙였습니다. 에뮬레이터 자체의 클립보드 공유는 껐습니다(켜 두면 LiteBridge 없이도 클립보드가 넘어갑니다). 문자는 `adb emu sms send 01000000001 "…"`로 보냈습니다. 숫자만으로 된 4~8자리 발신 번호는 인증번호로 잘못 잡히므로 쓰지 않습니다. 폰 조작 GIF는 만들지 않기로 했습니다. 아래는 실제 폰으로 다시 찍을 때의 원래 계획입니다.
+## Before recording
 
-| 파일 | 내용 | 길이 |
-| --- | --- | --- |
-| `assets/demo-otp.gif` | 휴대폰에 인증번호 도착 → Mac에서 붙여 넣기 | 약 9초 |
-| `assets/demo-control.gif` | Mac 키보드·마우스로 휴대폰 조작 | 약 10초 |
-| `assets/demo-clipboard.gif` | Mac ↔ 휴대폰 클립보드 | 약 8초 |
+Use a Focus mode that allows LiteBridge notifications on the Mac. Hide personal menu bar items. Press Command-Shift-5 to record the browser and notification area. On Android, raise brightness, silence unrelated alerts and use the built-in silent screen recorder. Changing USB debugging settings can interrupt Shizuku. Test notification visibility first because Android 15 can hide codes during recording. KeyCastr can show Mac keystrokes.
 
-## 준비 (한 번, 약 10분)
+## Shots
 
-1. **Mac.** 다른 앱 알림을 끄되 LiteBridge 알림은 허용하는 집중 모드를 켭니다. 방해 금지 모드를 켜면 LiteBridge 배너도 막힙니다. 메뉴 막대에 이름·메일이 보이는 항목은 숨깁니다.
-2. **Mac 녹화 영역.** ⌘⇧5 → **선택 부분 기록**으로 브라우저 창과 오른쪽 위 알림 배너가 함께 들어가게 잡습니다. 전체 화면을 녹화하면 GIF에서 글씨가 너무 작아집니다.
-3. **휴대폰.** 화면 밝기를 올리고 방해 금지를 켭니다. 상태 표시줄의 통신사 이름과 다른 앱 알림 아이콘은 녹화 후 마스크로 가립니다.
-4. **휴대폰 녹화.** 빠른 설정의 **화면 녹화**(소리 없음)를 씁니다. USB·adb·scrcpy로 녹화하지 않습니다. USB를 꽂거나 디버깅 설정이 바뀌면 Shizuku가 꺼질 수 있습니다.
-5. **확인할 것.** Android 15 이상은 화면 녹화 중에 인증번호 알림 내용을 가릴 수 있습니다. 한 번 시험 녹화해서 휴대폰 쪽 알림이 보이는지 확인합니다. 가려져도 Mac 쪽 붙여 넣기 장면이 핵심이므로 그대로 써도 됩니다.
-6. **선택.** 조작 데모에서 누른 키를 보여 주려면 [KeyCastr](https://github.com/keycastr/keycastr)를 켭니다.
+Record both screens with two seconds of spare footage at each end.
 
-## 가짜 인증번호 보내기
+1. **Verification code, 9 seconds.** Open `assets/demo/otp-form.html` on the Mac. Send a test message such as “Your verification code is 482910” from a spare phone. Use a fictional sender with more than eight digits on the emulator. Wait for the copy notification, paste into the form and click Verify. Hold the result for a second.
+2. **Optional phone control, 10 seconds.** Start on the home screen. Press Control-Option-Command-L, open a note and type “Hello from my Mac”. Test the keyboard language key. Use Control-H to go home and the same control shortcut to return. Record just the phone if preferred.
+3. **Clipboard, 8 seconds.** Copy “Copied on the Mac, pasted on the phone” from Notes. Long-press and paste on the phone. With Shizuku running, copy a different word back to the Mac.
 
-실제 문자를 쓰지 않으면 마스크할 것이 거의 없습니다. 둘 중 하나를 고릅니다.
+## Export
 
-- **A. 다른 휴대폰에서 문자.** 본문은 `[LiteBridge 데모] 인증번호 [482910]를 입력해주세요.`처럼 씁니다. 알림 제목에 보내는 사람의 이름이나 번호가 나오므로 마스크합니다.
-- **B. 알림 직접 띄우기.** 무선 디버깅으로 adb가 연결된 경우에만 씁니다. Shizuku가 꺼지면 다시 켭니다. 휴대폰 없이 만든 명령이라 아직 실행해 보지 않았습니다. 원격 명령 전체를 큰따옴표로 감싸야 제목과 본문이 쪼개지지 않습니다.
-
-  ```sh
-  adb shell "cmd notification post -S bigtext -t 'LiteBridge 데모' demo-otp '인증번호 [482910]를 입력해주세요.'"
-  ```
-
-482910은 테스트용 숫자입니다. LiteBridge의 인증번호 추출 규칙(인증 키워드 + 4~8자리 숫자)에 맞습니다.
-
-## 장면
-
-두 화면을 동시에 녹화하고, 나중에 스크립트가 시작 시각을 맞춰 나란히 붙입니다. 각 장면 앞뒤로 2초쯤 여유를 둡니다.
-
-### (a) 인증번호 → Mac 붙여 넣기
-
-1. Mac 브라우저에서 `assets/demo/otp-form.html`을 엽니다. 입력 칸에 커서가 있습니다.
-2. 두 화면 녹화를 시작합니다.
-3. 가짜 인증번호를 보냅니다. 휴대폰에 알림이 뜨고, Mac 오른쪽 위에 "…에서 인증번호 482910 복사됨" 배너가 뜹니다.
-4. Mac에서 ⌘V → **Verify**를 누릅니다. "✓ Verified"가 뜨면 1초 뒤 멈춥니다.
-
-### (b) Mac 키보드·마우스로 휴대폰 조작
-
-1. 휴대폰은 홈 화면, Mac은 아무 창이나 둡니다. 두 화면 녹화를 시작합니다.
-2. ⌃⌥⌘L을 누릅니다. 휴대폰에 포인터가 뜹니다.
-3. 마우스로 메모 앱을 열고 새 메모에 Mac 키보드로 `Hello from my Mac` 입력, 한영 전환 키 후 `안녕하세요`를 칩니다.
-4. ⌃H로 홈에 갑니다. ⌃⌥⌘L로 Mac에 돌아옵니다.
-
-휴대폰 쪽만으로 GIF를 만들어도 됩니다(`--phone`만 지정). KeyCastr를 켰다면 Mac 쪽을 같이 붙입니다.
-
-### (c) 클립보드
-
-1. Mac 메모 앱에 `Copied on the Mac, pasted on the phone` 한 줄, 휴대폰은 메모 앱의 빈 메모를 엽니다. 두 화면 녹화를 시작합니다.
-2. Mac에서 그 줄을 선택해 ⌘C. 휴대폰 입력 칸을 길게 눌러 **붙여넣기**.
-3. 휴대폰에서 다른 단어를 복사(Shizuku 켜짐)하고 Mac에서 ⌘V.
-
-## 변환
-
-녹화 파일을 `~/Desktop` 등 저장소 밖에 두고, QuickTime에서 장면 시작 시각(초)을 확인해 넘깁니다. 마스크는 원본 녹화 픽셀 기준 `x:y:너비:높이`이며 검은 상자로 칠해 지웁니다. 흐리게 처리하지 않습니다.
+Keep originals outside the repository. Check the start times in QuickTime. Use solid masks in source pixels (x:y:width:height) for private details.
 
 ```sh
-# (a) 예시: 휴대폰 상태 표시줄(위 120px)을 가림
 assets/demo/make-gif.sh \
   --mac ~/Desktop/otp-mac.mov --mac-start 2.0 \
   --phone ~/Desktop/otp-phone.mp4 --phone-start 3.4 \
   --duration 9 --mask-phone 0:0:1080:120 \
   --out assets/demo-otp.gif
 
-# (b) 휴대폰만
-assets/demo/make-gif.sh --phone ~/Desktop/control-phone.mp4 --phone-start 1.5 --duration 10 \
-  --mask-phone 0:0:1080:120 --out assets/demo-control.gif
 ```
 
-기본값은 높이 540px, 12fps, 최대 10초, 8MB 미만입니다. 넘으면 스크립트가 실패하고 줄일 값을 알려 줍니다. gifski가 있으면(`brew install gifski`) PNG 프레임을 뽑아 gifski로 만들고, 없으면 ffmpeg 팔레트 방식으로 만듭니다. ffmpeg 방식만 테스트 영상으로 확인했습니다.
-
-캡처는 손으로 합니다. Mac은 ⌘⇧5 선택 부분 기록, 휴대폰은 내장 화면 녹화입니다. 휴대폰을 스크립트로 녹화하려면 adb가 필요하고, 그러면 Shizuku가 꺼질 수 있어서입니다.
-
-만든 뒤 마스크가 제대로 됐는지 프레임 하나를 뽑아 봅니다.
-
-```sh
-ffmpeg -loglevel error -ss 3 -i assets/demo-otp.gif -frames:v 1 /tmp/check.png && open /tmp/check.png
-```
-
-확인할 것: 전화번호, 실제 인증번호, 사람 이름, 메일 주소, 다른 앱 알림.
+The default output is 540 pixels high at 12 fps with a 10-second limit. The script uses gifski when available or an ffmpeg palette otherwise. Review the entire result for names, addresses, phone numbers, real codes and unrelated notifications before sharing.
