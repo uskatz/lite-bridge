@@ -1,29 +1,12 @@
-# LiteBridge
+# LiteBridge in English
 
-**English** · [한국어](README.ko.md)
+This is an independent English fork of [hongmono/lite-bridge](https://github.com/hongmono/lite-bridge), based on version 0.6.1. The macOS, Windows and Android apps share text, images, files and verification codes through a hub you run on Tailscale. You can also use a computer keyboard and mouse to control Android.
 
-LiteBridge connects a Mac or Windows PC to an Android phone over your own [Tailscale](https://tailscale.com) network. It does four things:
+## Get the English apps
 
-- **Clipboard sync.** Copy text or an image on one device and it is on the other device's clipboard.
-- **OTP auto-copy.** When a verification code arrives on the phone by SMS or app notification, it lands on the Mac clipboard. The Mac clears it 60 seconds later.
-- **Phone control.** Drive the phone with the Mac's keyboard and mouse. A pointer appears on the phone, and the phone's own keyboard app handles input methods such as Korean.
-- **File send.** Share files from the phone to the Mac. They land in `~/Downloads/LiteBridge`.
+Open [English builds](https://github.com/uskatz/lite-bridge/actions/workflows/english.yml), select a successful run and download the artifact for your platform while signed in. Extract the ZIP. Open the Mac DMG, run the Windows EXE, or transfer the APK to your Android phone. These are test builds. The Windows executable is unsigned, the Mac build is signed locally, and the APK uses a temporary debug key. Android may require removing a previous build before installation, which deletes its local settings. There is no iPhone app.
 
-Everything goes through a small hub you run yourself (a Bun program). The Mac, Windows and Android apps connect to it over TLS WebSockets, and the hub relays between them.
-
-```
- Mac app ──────┐                   ┌── Android app
-               ├── hub (Bun) ──────┤
- Windows app ──┘    Tailscale      └── Android app
-```
-
-> The apps' interface is in Korean for now. This README uses English names for buttons, with the Korean label in parentheses where it helps you find it.
-
-| A code arrives on the phone and is pasted on the Mac | Copy on one side, paste on the other |
-| --- | --- |
-| ![OTP auto-copy](assets/demo-otp.gif) | ![Clipboard sync](assets/demo-clipboard.gif) |
-
-<sub>Recorded from the real Mac app and the 0.5.2 Android app running on an Android 15 emulator. The phone number and codes are fake.</sub>
+**Before connecting**, limit hub access to trusted devices. With default enrollment, any device that can reach the hub can join and receive copied text and codes. See [Security & privacy](#security--privacy).
 
 ## Quick start: run the hub on your Mac
 
@@ -39,7 +22,7 @@ You need:
 2. Start the hub, bound to that address only:
 
    ```sh
-   git clone https://github.com/hongmono/lite-bridge.git
+   git clone https://github.com/uskatz/lite-bridge.git
    cd lite-bridge/hub
    LITEBRIDGE_HOST=100.x.y.z LITEBRIDGE_DATA_DIR=~/.lite-bridge bun src/main.ts serve
    ```
@@ -53,9 +36,9 @@ You need:
    ```
 
    The hub uses port 18420 for TCP (HTTPS and WebSocket) and UDP (mouse movement during phone control). It makes its own TLS certificate on first start, so you need no domain or CA.
-3. Install the Mac app: download `LiteBridge-<version>.dmg` from [Releases](https://github.com/hongmono/lite-bridge/releases/latest), drag it to Applications and open it. Enter `100.x.y.z` as the hub address and press **Connect** (연결). The port defaults to 18420.
-4. Install the Android app: on the phone, download `LiteBridge-<version>.apk` from the same release and allow installing from unknown sources. Enter the same `100.x.y.z` and press **Connect** (연결). The status line changes to something like "Connected: MacBook Pro" (연결됨).
-5. In the Android app's **Readiness** card (준비 상태), tap **Set up** (설정) on each item from the top down. Each button opens the system screen it needs. OTP auto-copy needs notification access. Phone control and copy-to-send need [Shizuku](#shizuku-optional).
+3. Install the Mac app: download `LiteBridge-<version>.dmg` from [English builds](https://github.com/uskatz/lite-bridge/actions/workflows/english.yml), drag it to Applications and open it. Enter `100.x.y.z` as the hub address and press **Connect**. The port defaults to 18420.
+4. Install the Android app: on the phone, download `LiteBridge-<version>.apk` from the same release and allow installing from unknown sources. Enter the same `100.x.y.z` and press **Connect**. The status line changes to something like "Connected: MacBook Pro".
+5. In the Android app's **Setup checklist** card, tap **Set up** on each item from the top down. Each button opens the system screen it needs. OTP auto-copy needs notification access. Phone control and copy-to-send need [Shizuku](#shizuku-optional).
 
 Devices join by entering the hub address. The hub issues each one a token, and the app stores it. To keep the hub running across logins, see [Run the hub at login](#run-the-hub-at-login-mac).
 
@@ -133,7 +116,7 @@ The hub can run anywhere on your tailnet: the Mac itself ([Quick start](#quick-s
 ### With Docker
 
 ```sh
-git clone https://github.com/hongmono/lite-bridge.git
+git clone https://github.com/uskatz/lite-bridge.git
 cd lite-bridge/hub
 LITEBRIDGE_BIND=100.x.y.z docker compose up -d --build
 docker compose logs hub | head -3     # address and certificate fingerprint
@@ -178,13 +161,13 @@ docker compose exec hub bun src/main.ts device list
 docker compose exec hub bun src/main.ts device remove galaxy-z-fold8
 ```
 
-A removed device disconnects at once and shows "This device was removed from the hub" (이 기기는 허브에서 삭제되었습니다). To use it again, press **Re-enroll** (다시 등록) on that device.
+A removed device disconnects at once and shows "This device was removed from the hub". To use it again, press **Register again** on that device.
 
 ## 2. Mac app
 
-1. Download `LiteBridge-<version>.dmg` from [Releases](https://github.com/hongmono/lite-bridge/releases/latest) and open it.
-2. Drag LiteBridge to **Applications** and open it. The app is notarized by Apple, so it opens without a warning.
-3. Enter the hub address (`100.x.y.z` or `hub.tailnet.ts.net`) and press **Connect** (연결). The port defaults to 18420, and the device name defaults to the Mac's name.
+1. Download `LiteBridge-<version>.dmg` from [English builds](https://github.com/uskatz/lite-bridge/actions/workflows/english.yml) and open it.
+2. Drag LiteBridge to **Applications** and open it. This test build is not notarized.
+3. Enter the hub address (`100.x.y.z` or `hub.tailnet.ts.net`) and press **Connect**. The port defaults to 18420, and the device name defaults to the Mac's name.
 4. Allow notifications when asked. The app shows banners for received clips, codes and newly enrolled devices.
 
 The menu bar icon shows the connection state. **Settings…** has one page per topic:
@@ -207,7 +190,7 @@ Good to know:
 
 ## 3. Windows app
 
-1. Download `LiteBridge-<version>-windows.exe` from [Releases](https://github.com/hongmono/lite-bridge/releases/latest), put it in a folder such as `%LOCALAPPDATA%\LiteBridge`, and run it. The executable is unsigned for now (Windows signing is being set up through SignPath; see [Code signing policy](#code-signing-policy)); if SmartScreen blocks it, choose **More info** → **Run anyway**.
+1. Download `LiteBridge-<version>-windows.exe` from [English builds](https://github.com/uskatz/lite-bridge/actions/workflows/english.yml), put it in a folder such as `%LOCALAPPDATA%\LiteBridge`, and run it. This Windows build is unsigned.
 2. Enter the hub address and press **Connect**. The device name defaults to the computer's name.
 3. Closing the settings window leaves the app running in the notification area. Click the icon for settings, right-click for the menu.
 
@@ -223,16 +206,16 @@ It works like the Mac app, with these differences:
 
 ## 4. Android app
 
-1. On the phone, download `LiteBridge-<version>.apk` from [Releases](https://github.com/hongmono/lite-bridge/releases/latest) and open it. Allow installing from unknown sources if asked.
-2. Open LiteBridge, enter the hub address and press **Connect** (연결). The status at the top changes to something like "Connected: MacBook Pro".
-3. In **Readiness** (준비 상태), tap each **Set up** (설정) button from the top. Each one opens the system screen it needs.
+1. On the phone, download `LiteBridge-<version>.apk` from [English builds](https://github.com/uskatz/lite-bridge/actions/workflows/english.yml) and open it. Allow installing from unknown sources if asked.
+2. Open LiteBridge, enter the hub address and press **Connect**. The status at the top changes to something like "Connected: MacBook Pro".
+3. In **Setup checklist**, tap each **Set up** button from the top. Each one opens the system screen it needs.
 
 | Item | What it does | How to turn it on |
 | --- | --- | --- |
 | Notifications | Connection state and received items | Set up → Allow. If you declined twice, the app's notification settings open |
 | Notification access | Finds codes in SMS and app notifications | Set up → allow LiteBridge. If Android says "Restricted setting", open **App info** → ⋮ → **Allow restricted settings**, then Set up again. With Shizuku running, one tap turns it on |
 | Read hidden codes | Reads code notifications that Android 15+ hides | Start Shizuku, then Set up once |
-| Send on copy | Sends whatever you copy on the phone | See Shizuku below |
+| Send copied items automatically | Sends whatever you copy on the phone | See Shizuku below |
 | No battery restrictions | Keeps the connection alive in the background | Set up → Allow. On Galaxy phones, also add LiteBridge to Settings → Battery → Background usage limits → Never sleeping apps |
 
 The **Features** card turns text, images and files, codes and notifications on receipt on or off one by one. **Devices** lists other enrolled devices and removes them.
@@ -245,7 +228,7 @@ Android lets only the foreground app and the keyboard read the clipboard, so sen
 
 1. Install [Shizuku](https://shizuku.rikka.app).
 2. In Shizuku, follow **Start via Wireless debugging**. It works on the phone alone, no computer needed.
-3. In LiteBridge, tap Set up on **Send on copy** and allow Shizuku **always**.
+3. In LiteBridge, tap Set up on **Send copied items automatically** and allow Shizuku **always**.
 4. Tap Set up on **Read hidden codes**. This also turns on notification access.
 
 ## Using it
@@ -253,8 +236,8 @@ Android lets only the foreground app and the keyboard read the clipboard, so sen
 | To | Do this |
 | --- | --- |
 | Send text or an image, Mac → phone | Copy it on the Mac. Copying a single image file in Finder sends the image. Other files and folders are not sent |
-| Send text or an image, phone → Mac | With Shizuku, just copy. Otherwise use **Send to Mac** (Mac으로 보내기) in the share sheet, or the **Clipboard to Mac** (Mac으로 클립보드) quick settings tile |
-| Send files, phone → Mac | **Send to Mac** in the share sheet. Files land in `~/Downloads/LiteBridge` with a banner. Several files go as one zip. Images go to the Mac clipboard |
+| Send text or an image, phone → Mac | With Shizuku, just copy. Otherwise use **Send to computer** in the share sheet, or the **Send clipboard** quick settings tile |
+| Send files, phone → Mac | **Send to computer** in the share sheet. Files land in `~/Downloads/LiteBridge` with a banner. Several files go as one zip. Images go to the Mac clipboard |
 | Get a verification code | Nothing to do. When the SMS or notification arrives, the code is on the Mac clipboard with a banner |
 | Turn LiteBridge on or off | Add the **LiteBridge** quick settings tile and tap it. The tile shows the connection state. Off stays off across reboots until you turn it back on |
 | Start controlling the phone | Press the toggle shortcut (default ⌃⌥⌘L), or choose **Control (phone name)** in the menu bar. The Mac pointer freezes and a pointer appears on the phone. With several phones, each gets a menu item, and the one you pick becomes the shortcut's target |
@@ -283,14 +266,7 @@ The toggle shortcut cannot be reused, and picking a combination another action u
 
 ### Updates
 
-The apps check the latest GitHub release every 12 hours and notify you once when there is a new version.
-
-| App | How it installs |
-| --- | --- |
-| Mac | Choose **Update to LiteBridge (version)** in the menu bar, or **Install and Relaunch** in settings. The app downloads the DMG, checks that the app inside carries a valid signature from the same Developer ID team, swaps itself and relaunches. It skips the install if it cannot write to its folder |
-| Android | Tap **Install update** at the bottom of the app. The first time, allow LiteBridge to install unknown apps, then tap **Update** in the Android installer. Android accepts only APKs signed with the same key |
-
-The hub does not update itself. When a release changes the hub, rebuild it as in [Hub](#1-hub).
+Check the fork’s build page for new test packages. Automatic updates require a compatible signed release. Keep your hub and clients on compatible protocol versions.
 
 ## Uninstall
 
@@ -298,8 +274,8 @@ First remove the device from the hub, from another device's settings or with `de
 
 | Where | Steps |
 | --- | --- |
-| Windows | 1. Right-click the tray icon and choose **Quit LiteBridge** (LiteBridge 종료). 2. Run `LiteBridge-<version>-windows.exe --uninstall`. It removes the start-at-login entry (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `LiteBridge`) and `%APPDATA%\LiteBridge` (settings, sealed hub link, log, cache). 3. Delete the exe. Received files stay in `Downloads\LiteBridge` until you delete them. LiteBridge writes nothing else to the system. To do step 2 by hand: `reg delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v LiteBridge /f` and `rmdir /s /q "%APPDATA%\LiteBridge"` |
-| Mac | 1. In **Settings… → Permissions & startup**, turn off open at login, then choose **Quit LiteBridge** (LiteBridge 종료) in the menu bar menu. 2. Move `/Applications/LiteBridge.app` to the Trash, and if LiteBridge still shows in System Settings → General → Login Items, remove it there. 3. Remove the rest: `security delete-generic-password -s com.litebridge.mac` (the hub link in the Keychain; repeat until it reports nothing found), `defaults delete com.litebridge.mac`, `rm -rf ~/Library/Caches/LiteBridge`. Received files stay in `~/Downloads/LiteBridge` until you delete them. 4. Optionally remove LiteBridge from System Settings → Privacy & Security → Accessibility, or run `tccutil reset All com.litebridge.mac` |
+| Windows | 1. Right-click the tray icon and choose **Quit LiteBridge**. 2. Run `LiteBridge-<version>-windows.exe --uninstall`. It removes the start-at-login entry (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `LiteBridge`) and `%APPDATA%\LiteBridge` (settings, sealed hub link, log, cache). 3. Delete the exe. Received files stay in `Downloads\LiteBridge` until you delete them. LiteBridge writes nothing else to the system. To do step 2 by hand: `reg delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v LiteBridge /f` and `rmdir /s /q "%APPDATA%\LiteBridge"` |
+| Mac | 1. In **Settings… → Permissions & startup**, turn off open at login, then choose **Quit LiteBridge** in the menu bar menu. 2. Move `/Applications/LiteBridge.app` to the Trash, and if LiteBridge still shows in System Settings → General → Login Items, remove it there. 3. Remove the rest: `security delete-generic-password -s com.litebridge.mac` (the hub link in the Keychain; repeat until it reports nothing found), `defaults delete com.litebridge.mac`, `rm -rf ~/Library/Caches/LiteBridge`. Received files stay in `~/Downloads/LiteBridge` until you delete them. 4. Optionally remove LiteBridge from System Settings → Privacy & Security → Accessibility, or run `tccutil reset All com.litebridge.mac` |
 | Android | Long-press LiteBridge → **App info** → **Uninstall**. Android deletes its settings, token and cache with it. If you granted the hidden-notification permission through Shizuku, it goes away with the app. Remove the quick settings tile if it stays |
 | Hub (Docker) | In `hub/`: `docker compose down -v` stops the hub and deletes the `hub-data` volume (devices, certificate, files). Then delete the clone |
 | Hub (binary) | `launchctl unload ~/Library/LaunchAgents/com.litebridge.hub.plist`, delete that plist, the binary and the data directory (`LITEBRIDGE_DATA_DIR`, for example `~/.lite-bridge`) |
@@ -310,10 +286,10 @@ First remove the device from the hub, from another device's settings or with `de
 | --- | --- |
 | "Could not connect to the hub" when pressing Connect | Tailscale is on, and `curl -k https://<address>:18420/health` works from that device |
 | The app stays on "Waiting to reconnect" | Same as above. When the hub comes back, apps reconnect on their own |
-| "This device was removed from the hub" | It was removed from another device or the hub CLI. If you did that, press **Re-enroll** |
-| "The hub's certificate differs from enrollment" | The hub's data directory (`tls.crt`) changed. If you reinstalled the hub, press **Re-enroll**. If not, check that nothing else is answering at the hub's address |
+| "This device was removed from the hub" | It was removed from another device or the hub CLI. If you did that, press **Register again** |
+| "The hub's certificate differs from enrollment" | The hub's data directory (`tls.crt`) changed. If you reinstalled the hub, press **Register again**. If not, check that nothing else is answering at the hub's address |
 | "Update required" | The hub and app speak different protocol versions. Update both |
-| Copying on the phone sends nothing | **Send on copy** shows On in Readiness. After a reboot, restart Shizuku. The clipboard cannot be read while the phone is locked |
+| Copying on the phone sends nothing | **Send copied items automatically** shows On in Setup checklist. After a reboot, restart Shizuku. The clipboard cannot be read while the phone is locked |
 | Shizuku always shows "Not running" | If the Shizuku service is running, force-stop LiteBridge and open it again |
 | Codes do not arrive | **Notification access** and **Read hidden codes** both show On. Check the code features in the Features card on the phone and on the Mac |
 | No banners on the Mac | Allow LiteBridge in **Open Notification Settings** and check that notifications on receipt are on |
@@ -357,18 +333,7 @@ Tokens, `config.json`, certificates and signing keys are never committed (`.giti
 
 ## Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-
-This applies to the Windows app once the SignPath Foundation approves the project; until then the Windows exe is unsigned. The Mac app is signed with the maintainer's own Apple Developer ID and notarized by Apple, and the Android app is signed with the maintainer's own release key.
-
-From the release after 0.6.0, every release file is built from this repository by the [release workflow](.github/workflows/release.yml) on GitHub-hosted runners ([docs/releasing.md](docs/releasing.md)), and nothing built on a personal computer is published. 0.6.0 and earlier were built on the maintainer's Mac.
-
-Team roles:
-
-| Role | Members |
-| --- | --- |
-| Committers and reviewers | [hongmono](https://github.com/hongmono) (owner). Changes from anyone else come as pull requests and are reviewed by the owner |
-| Approvers | [hongmono](https://github.com/hongmono) (owner). Every signing request is approved by hand |
+The fork does not use the upstream developer’s credentials or signing services. Test builds are not notarized. Build from source if you need your own signing identity.
 
 ### Privacy statement
 
