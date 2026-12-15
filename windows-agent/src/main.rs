@@ -10,7 +10,7 @@ fn main() {
     if !platform::claim_single_instance() {
         if uninstalling {
             platform::fatal(
-                "LiteBridge가 실행 중입니다. 알림 영역 아이콘 메뉴에서 LiteBridge 종료를 누른 뒤 다시 실행하세요.",
+                "LiteBridge is running. Choose Quit LiteBridge from the tray menu and try again.",
             );
         }
         return;
@@ -35,7 +35,7 @@ fn main() {
 
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
-            .with_title("LiteBridge 설정")
+            .with_title("LiteBridge Settings")
             .with_inner_size([860.0, 600.0])
             .with_min_inner_size([760.0, 460.0])
             .with_decorations(false)
@@ -51,7 +51,7 @@ fn main() {
     if let Err(e) = result {
         log::error!("window failed: {e}");
         platform::fatal(&format!(
-            "LiteBridge 창을 열지 못했습니다.\n{e}\n\n로그: {}",
+            "Couldn’t open LiteBridge.\n{e}\n\nLog: {}",
             litebridge::app::logging::path().display()
         ));
     }
@@ -65,7 +65,7 @@ fn uninstall() {
     if platform::autostart_enabled()
         && let Err(e) = platform::set_autostart(false)
     {
-        problems.push(format!("로그인 시 자동 실행 항목: {e}"));
+        problems.push(format!("Login item: {e}"));
     }
     if dir.exists()
         && let Err(e) = std::fs::remove_dir_all(&dir)
@@ -74,12 +74,12 @@ fn uninstall() {
     }
     if problems.is_empty() {
         platform::notice(&format!(
-            "자동 실행 항목과 {}를 지웠습니다.\n이제 LiteBridge 실행 파일을 지우면 제거가 끝납니다.\n허브의 기기 목록에서 이 PC를 삭제하는 것도 잊지 마세요.",
+            "Removed the startup entry and {}.\nDelete the executable to finish uninstalling.\nRemove this PC from the hub’s device list too.",
             dir.display()
         ));
     } else {
         platform::fatal(&format!(
-            "일부를 지우지 못했습니다.\n{}",
+            "Couldn’t remove some items.\n{}",
             problems.join("\n")
         ));
     }
