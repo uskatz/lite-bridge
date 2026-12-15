@@ -20,7 +20,7 @@ beforeEach(() => {
   macToken = store.issueToken("mac", "mac", "Mac", false);
   phoneToken = store.issueToken("phone", "android", "Phone", false);
   mac2Token = store.issueToken("mac2", "mac", "Mac 2", false);
-  hub = startHub({ hostname: "127.0.0.1", port: 0, store, log: () => {} });
+  hub = startHub({ hostname: "127.0.0.1", port: 0, store, approve: async () => true, log: () => {} });
 });
 
 afterEach(() => {
@@ -312,7 +312,7 @@ async function enroll(port: number, label: string, platform: string, scheme = "h
   return { status: response.status, body: response.status === 200 ? await response.json() : undefined };
 }
 
-test("a device enrolls with only a label, gets its own token, and the others are told", async () => {
+test("an approved device enrolls, gets its own token, and the others are told", async () => {
   const mac = await connect(macToken);
   await nextOfType(mac, "HELLO");
   const { status, body } = await enroll(hub.port, "Galaxy Z Fold8", "android");
@@ -343,7 +343,7 @@ test("a Windows PC enrolls and the others see its platform", async () => {
 test("enrollment can be closed and rejects malformed requests", async () => {
   expect((await enroll(hub.port, "x", "linux")).status).toBe(400);
   const closedDir = mkdtempSync(join(tmpdir(), "lite-bridge-closed-"));
-  const closed = startHub({ hostname: "127.0.0.1", port: 0, store: ConfigStore.inDataDir(closedDir), openEnrollment: false, log: () => {} });
+  const closed = startHub({ hostname: "127.0.0.1", port: 0, store: ConfigStore.inDataDir(closedDir), log: () => {} });
   try {
     expect((await enroll(closed.port, "Mac", "mac")).status).toBe(403);
   } finally {
@@ -374,7 +374,7 @@ test("a device can rename itself and remove another device, which is disconnecte
 test("serves TLS with its own certificate, whose fingerprint clients can pin", async () => {
   const { cert, key } = createSelfSigned("test hub");
   const tlsDir = mkdtempSync(join(tmpdir(), "lite-bridge-tls-"));
-  const secure = startHub({ hostname: "127.0.0.1", port: 0, store: ConfigStore.inDataDir(tlsDir), tls: { cert, key }, log: () => {} });
+  const secure = startHub({ hostname: "127.0.0.1", port: 0, store: ConfigStore.inDataDir(tlsDir), tls: { cert, key }, approve: async () => true, log: () => {} });
   try {
     const { status, body } = await enroll(secure.port, "Mac", "mac", "https");
     expect(status).toBe(200);
@@ -509,4 +509,20 @@ describe("clipboard kept for a phone whose screen is off", () => {
     await nextOfType(phone, "HELLO");
     await expectNothing(nextOfType(phone, "CLIP_TEXT"));
   });
+});
+
+test("each enrollment needs its own approval, even for a repeated name", async () => {
+  let approvals = 0;
+  const gated = startHub({ hostname: "127.0.0.1", port: 0, store,
+    approve: async () => ++approvals === 2, log: () => {} });
+  try {
+    const before = store.load().devices.length;
+    for (const expected of [403, 200, 403]) {
+      expect((await enroll(gated.port, "Laptop", "mac")).status).toBe(expected);
+    }
+    expect(approvals).toBe(3);
+    expect(store.load().devices.length).toBe(before + 1);
+  } finally {
+    gated.stop();
+  }
 });
