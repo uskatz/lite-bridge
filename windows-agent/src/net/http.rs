@@ -31,7 +31,7 @@ impl std::fmt::Display for EnrollError {
         match self {
             EnrollError::Closed => write!(
                 f,
-                "Registration is closed (LITEBRIDGE_ENROLLMENT=closed)."
+                "Not approved. Connect again and approve on the home Mac."
             ),
             EnrollError::HubTooOld => write!(
                 f,
@@ -63,7 +63,7 @@ pub async fn enroll(address: &HubAddress, label: &str) -> Result<HubLink, Enroll
     let response = hub_client(&pin)
         .post(address.url("v1/enroll"))
         .json(&serde_json::json!({"label": label, "platform": "windows"}))
-        .timeout(Duration::from_secs(15))
+        .timeout(Duration::from_secs(75))
         .send()
         .await
         .map_err(|e| EnrollError::Unreachable(error_chain(&e)))?;
