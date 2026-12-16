@@ -176,10 +176,10 @@ class MainActivity : Activity() {
         val views = mutableListOf<View>(
             ui.labeled("Hub address", address),
             ui.labeled("Phone name", enrollName),
-            ui.text("Enter the Tailscale address of the device running the hub. The default port is 18420. Approve on the home Mac within one minute.", 13f, p.muted),
+            ui.text("Enter the Tailscale address of the device running the hub. The default port is 18420. Check the Windows PC or Mac running the hub. Approve the request there within one minute. On Windows, check the hub window if no popup appears.", 13f, p.muted),
         )
         enrollError?.let { views += ui.text(it, 14f, p.problem) }
-        views += ui.button(if (enrolling) "Approve on your home Mac…" else "Connect", filled = true) { if (!enrolling) enroll() }
+        views += ui.button(if (enrolling) "Connecting to hub…" else "Connect", filled = true) { if (!enrolling) enroll() }
         return ui.card(*views.toTypedArray())
     }
 

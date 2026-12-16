@@ -66,12 +66,13 @@ object HubTls {
         val response = try {
             client.newCall(request).execute()
         } catch (e: IOException) {
-            throw EnrollException("Can’t connect. Check Tailscale and the hub address.\n${e.message}")
+            throw EnrollException("Cannot reach the hub. Check Tailscale on both devices, the address and the host firewall.\n${e.message}")
         }
         val reply = response.use {
             when (it.code) {
                 200 -> JSONObject(it.body!!.string())
-                403 -> throw EnrollException("Not approved. Connect again and approve on the home Mac.")
+                403 -> throw EnrollException("Not approved. Connect again and approve on the Windows PC or Mac running the hub.")
+                409 -> throw EnrollException("Another device is waiting for approval. Finish that request first.")
                 404 -> throw EnrollException("Update the hub to continue.")
                 else -> throw EnrollException("Registration denied (HTTP ${it.code}).")
             }
