@@ -34,6 +34,7 @@ class HubLink(
     private val onBinary: (ByteArray) -> Unit = {},
     /** Keeps the CPU up while a paused link delivers a frame; Handler and OkHttp timers stop in deep sleep. */
     private val wakeLock: PowerManager.WakeLock? = null,
+    private val prefs: Prefs,
 ) {
     sealed interface State {
         data object Connecting : State
@@ -136,7 +137,12 @@ class HubLink(
         // newer copy instead, and the hub then drops what waited.
         // A queued clip of this phone's is newer than anything the hub kept, and sending it drops that.
         val ownClipQueued = outbox.any { (_, text) -> runCatching { JSONObject(text).optString("type") }.getOrNull() in CLIP_TYPES }
-        val url = if (paused || ownClipQueued) account.webSocketUrl else "${account.webSocketUrl}?pending=1"
+        val discard = prefs.discardPending
+        val query = listOfNotNull(
+            "pending=1".takeUnless { paused || ownClipQueued },
+            "resume=1".takeIf { discard },
+        ).joinToString("&")
+        val url = account.webSocketUrl + if (query.isEmpty()) "" else "?$query"
         val request = Request.Builder().url(url).header("Authorization", "Bearer ${account.token}").build()
         val pinging = client.newBuilder().pingInterval(if (longKeepalive) LONG_PING_S else SHORT_PING_S, TimeUnit.SECONDS).build()
         lateinit var self: WebSocket
@@ -145,6 +151,7 @@ class HubLink(
                 if (socket !== self) return@post
                 val frame = runCatching { JSONObject(text) }.getOrNull() ?: return@post
                 if (frame.optString("type") == "HELLO") {
+                    if (discard) prefs.discardPending = false
                     val protocol = frame.optInt("protocol", 1)
                     if (protocol != HubTls.PROTOCOL) return@post halt("Hub protocol $protocol is incompatible. Update required.")
                     onHello(frame)

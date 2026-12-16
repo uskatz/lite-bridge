@@ -115,7 +115,12 @@ class Prefs(context: Context) {
             .putBoolean("feature.notifications", value.notifications)
             .apply()
 
-    /** False after the user turned LiteBridge off (tile or app); nothing starts it again on its own. */
+    /** Clear missed items once after a manual pause, including across process death. */
+    var discardPending: Boolean
+        get() = prefs.getBoolean("discardPending", false)
+        set(value) = prefs.edit().putBoolean("discardPending", value).apply()
+
+    /** Manual pause lasts until resume or the next reboot. */
     var enabled: Boolean
         get() = prefs.getBoolean("enabled", true)
         set(value) = prefs.edit().putBoolean("enabled", value).apply()

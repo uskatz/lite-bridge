@@ -165,7 +165,7 @@ class BridgeService : Service() {
         val client = HubTls.client(account).also { client = it }
         files = HubFiles(account, client)
         // Started with the screen off (boot, or Android restarting the service): stay paused until it turns on.
-        link = HubLink(account, client, ::onState, ::onFrame, ::onInput, linkWake).also { it.start(paused = !power.isInteractive) }
+        link = HubLink(account, client, ::onState, ::onFrame, ::onInput, linkWake, prefs).also { it.start(paused = !power.isInteractive) }
     }
 
     private fun closeLink() {
@@ -489,7 +489,7 @@ class BridgeService : Service() {
 
         /** Turns LiteBridge off until the user turns it on again. */
         fun turnOff(context: Context) {
-            Prefs(context).enabled = false
+            Prefs(context).apply { enabled = false; discardPending = true }
             starting = false
             instance?.closeLink()
             stop(context)
