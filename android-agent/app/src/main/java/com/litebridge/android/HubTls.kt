@@ -71,7 +71,7 @@ object HubTls {
         val reply = response.use {
             when (it.code) {
                 200 -> JSONObject(it.body!!.string())
-                403 -> throw EnrollException("Not approved. Connect again and approve on the Windows PC or Mac running the hub.")
+                403 -> throw EnrollException("Not approved. Connect again and approve on your host device.")
                 409 -> throw EnrollException("Another device is waiting for approval. Finish that request first.")
                 404 -> throw EnrollException("Update the hub to continue.")
                 else -> throw EnrollException("Registration denied (HTTP ${it.code}).")
