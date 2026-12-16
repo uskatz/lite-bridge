@@ -57,10 +57,26 @@ object HubTls {
     class EnrollException(message: String) : IOException(message)
 
     /** Asks the hub for a device token. Blocking; call off the main thread. */
-    fun enroll(address: String, label: String): HubAccount {
-        val base = Prefs.hubBase(address) ?: throw EnrollException("Invalid hub address. Try 100.101.102.103 or hub.tailnet.ts.net.")
-        val trust = PinningTrustManager(null)
-        val client = builder(trust).readTimeout(75, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+    fun enroll(address: String, label: String, reached: () -> Unit = {}): HubAccount {
+        val base = Prefs.hubBase(address) ?: throw EnrollException("Enter the address shown in LiteBridge on your host. The port is optional.")
+        val probe = PinningTrustManager(null)
+        val check = builder(probe).followRedirects(false).callTimeout(10, TimeUnit.SECONDS).build()
+        try {
+            check.newCall(Request.Builder().url("$base/health").build()).execute().use { response ->
+                val protocol = runCatching { JSONObject(response.peekBody(4096).string()).optInt("protocol") }.getOrNull()
+                if (!response.isSuccessful || protocol != PROTOCOL) {
+                    throw EnrollException("This address did not return a compatible LiteBridge hub. Check the address and port.")
+                }
+            }
+        } catch (e: EnrollException) {
+            throw e
+        } catch (e: IOException) {
+            throw EnrollException("Cannot reach $base. Check that Host is running, Tailscale is connected on both devices and the firewall allows the hub.")
+        }
+        val pin = probe.seen ?: throw EnrollException("Could not verify the host certificate.")
+        val trust = PinningTrustManager(pin)
+        val client = builder(trust).followRedirects(false).readTimeout(75, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+        reached()
         val body = JSONObject().put("label", label).put("platform", "android").toString().toRequestBody("application/json".toMediaType())
         val request = Request.Builder().url("$base/v1/enroll").post(body).build()
         val response = try {

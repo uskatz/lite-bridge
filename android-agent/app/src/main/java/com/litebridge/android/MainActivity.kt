@@ -40,6 +40,7 @@ class MainActivity : Activity() {
     private lateinit var rename: EditText
     private var enrollError: String? = null
     private var enrolling = false
+    private var reachedHost = false
     private val main = Handler(Looper.getMainLooper())
 
     private class Requirement(
@@ -174,12 +175,13 @@ class MainActivity : Activity() {
     private fun enrollCard(): View {
         val p = ui.palette
         val views = mutableListOf<View>(
+            ui.text("Welcome to LiteBridge", 22f, p.muted),
             ui.labeled("Hub address", address),
             ui.labeled("Phone name", enrollName),
-            ui.text("Enter the Tailscale address of your host device (the computer running the hub). The default port is 18420. After tapping Connect, check the hub window if no popup appears.", 13f, p.muted),
+            ui.text("Choose Host on your computer. Enter the address shown there, then approve this phone in LiteBridge on that computer.", 13f, p.muted),
         )
         enrollError?.let { views += ui.text(it, 14f, p.problem) }
-        views += ui.button(if (enrolling) "Approve on your host device" else "Connect", filled = true) { if (!enrolling) enroll() }
+        views += ui.button(when { !enrolling -> "Connect"; reachedHost -> "Approve on your host device"; else -> "Checking host…" }, filled = true) { if (!enrolling) enroll() }
         return ui.card(*views.toTypedArray())
     }
 
@@ -265,11 +267,16 @@ class MainActivity : Activity() {
     private fun enroll() {
         val addressText = address.text.toString()
         val label = enrollName.text.toString().trim().ifEmpty { defaultName() }
+        reachedHost = false
         enrolling = true
         enrollError = null
         render()
         thread {
-            val result = runCatching { HubTls.enroll(addressText, label) }
+            val result = runCatching {
+                HubTls.enroll(addressText, label) {
+                    runOnUiThread { reachedHost = true; render() }
+                }
+            }
             runOnUiThread {
                 enrolling = false
                 result.onSuccess {

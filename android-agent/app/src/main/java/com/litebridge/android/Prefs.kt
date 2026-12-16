@@ -140,13 +140,20 @@ class Prefs(context: Context) {
 
         /** Turns `100.x.y.z`, `host:port` or any http/ws URL into the hub's HTTPS base URL. */
         fun hubBase(address: String): String? {
-            var text = address.trim()
+            var text = java.text.Normalizer.normalize(address, java.text.Normalizer.Form.NFKC)
+                .filterNot { it.category == CharCategory.FORMAT }
+                .trim().replace('。', '.').replace('٫', '.')
+                .map { if (it.isDigit()) it.digitToInt().digitToChar() else it }.joinToString("")
+                .replace(Regex("""\s*([.:])\s*"""), "$1")
             if (text.isEmpty()) return null
             if ("://" !in text) text = "https://$text"
             val uri = runCatching { URI(text) }.getOrNull() ?: return null
-            if (uri.scheme !in setOf("http", "https", "ws", "wss")) return null
+            if (uri.scheme?.lowercase() !in setOf("http", "https", "ws", "wss")) return null
+            if (uri.userInfo != null || uri.query != null || uri.fragment != null ||
+                uri.path.orEmpty() !in setOf("", "/")) return null
             val host = uri.host ?: return null
             val port = if (uri.port != -1) uri.port else DEFAULT_PORT
+            if (port !in 1..65535) return null
             return "https://$host:$port"
         }
     }
