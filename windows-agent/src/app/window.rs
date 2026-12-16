@@ -1,5 +1,7 @@
 //! The settings window. Closing it hides it; the tray icon keeps the app running.
 
+#[path = "hosting.rs"]
+mod hosting;
 use super::bridge::{Action, Model, Msg, RecordTarget, Shared};
 use super::tray::Tray;
 use crate::core::keys::{PhoneAction, key_name};
@@ -21,6 +23,7 @@ enum Page {
 }
 
 pub struct SettingsWindow {
+    host: hosting::Host,
     page: Page,
     shared: Arc<Shared>,
     tx: UnboundedSender<Msg>,
@@ -63,6 +66,7 @@ impl SettingsWindow {
         }
         let m = shared.snapshot();
         SettingsWindow {
+            host: hosting::Host::new(show.clone()),
             address: m.prefs.last_address.clone(),
             name: m.default_name.clone(),
             shared,
@@ -125,6 +129,10 @@ impl eframe::App for SettingsWindow {
             self.send(Action::CancelRecord);
             log::info!("settings window closed");
         }
+        if self.host.poll() { self.page = Page::Hub; }
+        if self.host.role == "host" {
+            ctx.request_repaint_after(std::time::Duration::from_millis(300));
+        }
         self.screenshot_script(ctx);
         let m = self.shared.snapshot();
         if let Some(tray) = &mut self.tray {
@@ -143,6 +151,20 @@ impl eframe::App for SettingsWindow {
             .show_separator_line(false)
             .frame(egui::Frame::new().fill(BG))
             .show(ui, title_bar);
+        if let Some(req) = self.host.request.clone() {
+            egui::Panel::top("approval").show(ui, |ui| {
+                ui.add_space(6.0);
+                ui.label(RichText::new("New device request").strong().size(17.0));
+                ui.label(format!("{}  ·  {}", req["platform"].as_str().unwrap_or(""), req["ip"].as_str().unwrap_or("")));
+                ui.label(req["label"].as_str().unwrap_or("Unknown"));
+                ui.label("Check the IP in Tailscale. Approval shares clipboard contents and codes.");
+                ui.horizontal(|ui| {
+                    if ui.button("Deny").clicked() { self.host.decide(false); }
+                    if ui.button("Approve device").clicked() { self.host.decide(true); }
+                });
+                ui.add_space(6.0);
+            });
+        }
         egui::Panel::left("navigation")
             .resizable(false)
             .exact_size(250.0)
@@ -651,8 +673,69 @@ impl SettingsWindow {
     }
 
     fn hub_page(&mut self, ui: &mut egui::Ui, m: &Model) {
+        if self.host.role.is_empty() {
+            ui.label(RichText::new("Welcome to LiteBridge").size(26.0).strong().color(TEXT));
+            footnote(ui, "Share your clipboard, files and codes across your devices. Choose one computer to stay online.");
+            ui.add_space(18.0);
+            if let Some(link) = &m.link {
+                footnote(ui, format!("Your saved connection to {} stays active. Disconnect it below after choosing a role if you need a different hub.", link.address.display()));
+            }
+            for (role, title, detail, button) in [
+                ("host", "Host", "Run the hub here and approve devices on this PC.", "Host on this PC"),
+                ("client", "Client", "Use a hub already running on another computer.", "Join a hub"),
+            ] {
+                card(ui, |rows| rows.free(|ui| {
+                    ui.label(RichText::new(title).size(19.0).strong().color(TEXT));
+                    ui.label(detail);
+                    ui.add_space(5.0);
+                    if ui.add(egui::Button::new(RichText::new(button).color(Color32::WHITE)).fill(ACCENT)).clicked() {
+                        self.host.choose(role);
+                    }
+                }));
+                ui.add_space(12.0);
+            }
+            if !self.host.status.is_empty() { problem(ui, self.host.status.clone()); }
+            return;
+        }
+        let hosting = self.host.role == "host";
+        if hosting {
+            card(ui, |rows| {
+                rows.row("Host on this PC", Some("Keep this PC awake and signed in."), |ui| {
+                    if self.host.address.is_empty() {
+                        if ui.button("Retry").clicked() { self.host.start(); }
+                    } else {
+                        if ui.button("Copy").clicked() { ui.ctx().copy_text(self.host.address.clone()); }
+                        ui.label(RichText::new(&self.host.address).strong());
+                    }
+                });
+            });
+            footnote(ui, self.host.status.clone());
+            ui.add_space(8.0);
+        }
+        if m.link.is_none() && !m.enrolling && self.host.request.is_none() {
+            let change = if hosting { "Stop hosting and change role" } else { "Change role" };
+            if ui.button(change).clicked() {
+                self.host.choose("");
+                self.address.clear();
+                return;
+            }
+        } else if m.link.is_some() {
+            footnote(ui, "Disconnect below to change this computer’s role.");
+        }
+        if hosting && m.link.is_none() {
+            if !self.host.address.is_empty() {
+                heading(ui, "Sync this PC too");
+                footnote(ui, "Connect the local client, then approve this PC in this window.");
+                ui.text_edit_singleline(&mut self.name);
+                if ui.add_enabled(!m.enrolling, egui::Button::new("Connect this PC")).clicked() {
+                    self.send(Action::Enroll { address: self.host.address.clone(), name: self.name.clone() });
+                }
+                if let Some(error) = &m.enroll_error { problem(ui, error); }
+            }
+            return;
+        }
         let Some(link) = &m.link else {
-            footnote(ui, "Enter the Tailscale address, then approve on the Windows PC or Mac running the hub within one minute.");
+            footnote(ui, "Enter the Tailscale address, then approve on your host device within one minute.");
             ui.add_space(8.0);
             card(ui, |rows| {
                 rows.row("Hub address", Some("Default port 18420"), |ui| {
