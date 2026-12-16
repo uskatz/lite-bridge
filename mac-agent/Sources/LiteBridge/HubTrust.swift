@@ -51,10 +51,10 @@ enum EnrollError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .closed: "Device not approved. Connect again and approve on your home Mac."
+        case .closed: "Device not approved. Connect again and approve on the Windows PC or Mac running the hub."
         case .outdated(let hub): "Hub protocol \(hub) differs from app protocol \(protocolVersion). Update both."
         case .http(let status): "Registration denied (HTTP \(status))."
-        case .unreachable(let reason): "Can’t connect. Check Tailscale and the hub address.\n\(reason)"
+        case .unreachable(let reason): "Cannot reach the hub. Check Tailscale on both devices, the address and the host firewall.\n\(reason)"
         }
     }
 }
