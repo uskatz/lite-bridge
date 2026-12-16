@@ -160,6 +160,18 @@ struct SettingsView: View {
             sidebar
             VStack(spacing: 0) {
                 topBar
+                if let req = Hosting.shared.request {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("New device request").font(.headline)
+                        Text((req.platform ?? "") + " · " + (req.ip ?? "")).bold()
+                        Text(req.label ?? "Unknown").lineLimit(1)
+                        Text("Verify the IP in Tailscale. Approval shares clipboard contents and codes.").font(.caption)
+                        HStack {
+                            Button("Deny") { Hosting.shared.decide(req, allow: false) }
+                            Button("Approve device") { Hosting.shared.decide(req, allow: true) }.buttonStyle(.borderedProminent)
+                        }
+                    }.padding().frame(maxWidth: .infinity, alignment: .leading).background(Color.blue.opacity(0.1))
+                }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 22) { content }
                         .padding(.horizontal, 28)
@@ -256,11 +268,7 @@ struct SettingsView: View {
     @ViewBuilder private var content: some View {
         switch page {
         case .hub:
-            if let link = bridge.link {
-                HubPage(bridge: bridge, link: link, form: form)
-            } else {
-                EnrollPage(bridge: bridge, form: form)
-            }
+            RolePage(bridge: bridge, form: form)
         case .devices:
             DevicesPage(bridge: bridge, form: form)
         case .sharing:
@@ -374,16 +382,78 @@ private struct Switch: View {
 
 // MARK: Pages
 
+private struct RolePage: View {
+    let bridge: Bridge
+    @Bindable var form: SettingsForm
+    let host = Hosting.shared
+
+    var body: some View {
+        if host.role.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Image(systemName: "rectangle.connected.to.line.below").font(.largeTitle).foregroundStyle(.blue)
+                Text("Welcome to LiteBridge").font(.largeTitle.bold())
+                Text("Share your clipboard, files and codes. Choose one computer to stay online.").foregroundStyle(.secondary)
+                if bridge.link != nil {
+                    Text("Your saved connection stays active. Disconnect it after choosing a role to switch hubs.").font(.caption)
+                }
+                Card {
+                    Row("Host", hint: "Run the hub here and approve devices on this Mac.", icon: "server.rack") {
+                        Button("Host on this Mac") { select("host") }.buttonStyle(.borderedProminent)
+                    }
+                    Line()
+                    Row("Client", hint: "Use a hub on another computer.", icon: "link") {
+                        Button("Join a hub") { select("client") }
+                    }
+                }
+            }
+        } else {
+            if host.role == "host" {
+                Card("Host on this Mac", footer: host.message) {
+                    Row(host.address.isEmpty ? "Hub address" : host.address, hint: "Keep this Mac powered on and signed in.") {
+                        if host.address.isEmpty {
+                            Button("Retry") { host.start() }
+                        } else {
+                            Button("Copy address") {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(host.address, forType: .string)
+                            }
+                        }
+                    }
+                }
+            }
+            if let link = bridge.link {
+                Text("Disconnect below to change this computer’s role.").font(.caption)
+                HubPage(bridge: bridge, link: link, form: form)
+            } else {
+                if host.role != "host" || !host.address.isEmpty {
+                    EnrollPage(bridge: bridge, form: form)
+                }
+                Button(host.role == "host" ? "Stop hosting and change role" : "Change role") { select("") }
+                    .disabled(form.busy || host.request != nil)
+            }
+        }
+    }
+
+    func select(_ role: String) {
+        form.error = nil
+        form.address = ""
+        host.choose(role)
+    }
+}
+
 private struct EnrollPage: View {
     let bridge: Bridge
     @Bindable var form: SettingsForm
 
     var body: some View {
-        Card("Hub connection", footer: "Enter the Tailscale address of the device running the hub. The default port is 18420. Approve this device on the Windows PC or Mac running the hub within one minute.") {
-            Row("Hub address") {
-                TextField("", text: $form.address, prompt: Text("100.x.y.z or hub.tailnet.ts.net"))
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: 260)
+        let local = Hosting.shared.role == "host"
+        Card(local ? "Sync this Mac too" : "Join a hub", footer: local ? "Connect, then approve this Mac in this window." : "Enter the Tailscale address and approve on your host device.") {
+            if !local {
+                Row("Hub address") {
+                    TextField("", text: $form.address, prompt: Text("100.x.y.z or hub.tailnet.ts.net"))
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 260)
+                }
             }
             Line()
             Row("Mac name") {
@@ -401,9 +471,9 @@ private struct EnrollPage: View {
             HStack {
                 Spacer()
                 if form.busy { ProgressView().controlSize(.small) }
-                Button("Connect") { connect() }
+                Button(local ? "Connect this Mac" : "Connect") { connect() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(form.busy || form.address.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(form.busy || (!local && form.address.trimmingCharacters(in: .whitespaces).isEmpty))
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
@@ -415,7 +485,7 @@ private struct EnrollPage: View {
         form.error = nil
         Task {
             do {
-                try await bridge.enroll(address: form.address, name: form.enrollName)
+                try await bridge.enroll(address: Hosting.shared.role == "host" ? Hosting.shared.address : form.address, name: form.enrollName)
             } catch {
                 form.error = error.localizedDescription
             }

@@ -29,8 +29,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             MainActor.assumeIsolated { bridge.endControl() }
         }
         render(bridge.state)
+        Hosting.shared.showRequest = { [weak self] in self?.openSettings() }
+        if Hosting.shared.role == "host" { Hosting.shared.start() }
         bridge.start()
-        if bridge.link == nil || ProcessInfo.processInfo.environment["LITEBRIDGE_SNAPSHOT"] != nil { openSettings() }
+        if Hosting.shared.role.isEmpty || bridge.link == nil || ProcessInfo.processInfo.environment["LITEBRIDGE_SNAPSHOT"] != nil { openSettings() }
     }
 
     /// Opening the app again (Finder, Launchpad, Spotlight) shows settings, since it has no window otherwise.
