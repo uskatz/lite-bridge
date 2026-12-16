@@ -31,7 +31,7 @@ impl std::fmt::Display for EnrollError {
         match self {
             EnrollError::Closed => write!(
                 f,
-                "Not approved. Connect again and approve on the home Mac."
+                "Not approved. Connect again and approve on the Windows PC or Mac running the hub."
             ),
             EnrollError::HubTooOld => write!(
                 f,
@@ -44,7 +44,7 @@ impl std::fmt::Display for EnrollError {
             EnrollError::Http(status) => write!(f, "Registration denied (HTTP {status})."),
             EnrollError::Unreachable(reason) => write!(
                 f,
-                "Can’t connect. Check Tailscale and the hub address.\n{reason}"
+                "Cannot reach the hub. Check Tailscale on both devices, the address and the host firewall.\n{reason}"
             ),
         }
     }
