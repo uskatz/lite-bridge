@@ -408,6 +408,24 @@ describe("clipboard kept for a phone whose screen is off", () => {
     await nextOfType(mac, "HELLO");
   }
 
+  test("manual resume drops clips from the pause but preserves later sleep delivery", async () => {
+    const mac = await connect(macToken);
+    await nextOfType(mac, "HELLO");
+    await phoneThatWentOffline(mac);
+    mac.ws.send(clip("during pause"));
+    await Bun.sleep(50);
+    const phone = await connect(phoneToken, "?pending=1&resume=1");
+    await nextOfType(phone, "HELLO");
+    await expectNothing(nextOfType(phone, "CLIP_TEXT"));
+    phone.ws.close();
+    await phone.closed;
+    mac.ws.send(clip("after resume"));
+    await Bun.sleep(50);
+    const back = await connect(phoneToken, "?pending=1");
+    await nextOfType(back, "HELLO");
+    expect((await nextOfType(back, "CLIP_TEXT")).text).toBe("after resume");
+  });
+
   test("delivers only the latest clip after HELLO when the phone reconnects", async () => {
     const mac = await connect(macToken);
     await nextOfType(mac, "HELLO");
