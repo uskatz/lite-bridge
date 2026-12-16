@@ -6,14 +6,14 @@ This is an independent English fork of [hongmono/lite-bridge](https://github.com
 
 Open [English builds](https://github.com/uskatz/lite-bridge/actions/workflows/english.yml), select a successful run and download the artifact for your platform while signed in. Extract the ZIP. Open the Mac DMG, run the Windows EXE, or transfer the APK to your Android phone. These are test builds. The Windows executable is unsigned, the Mac build is signed locally, and the APK uses a temporary debug key. Android may require removing a previous build before installation, which deletes its local settings. There is no iPhone app.
 
-## Home Mac setup
+## Choose one hub
 
-1. Install Tailscale on each device. Sign in to the same private network. Limit access to TCP and UDP 18420 to your own devices.
-2. On an Apple Silicon home Mac, copy **LiteBridge Hub** from the new DMG into Applications. Quit any old hub before opening it. The **LB Hub** menu shows the address. It starts at login and waits for Tailscale. The Mac can turn its display off. Keep it powered, signed in and awake with the lid open.
-3. On any Mac that needs to sync, install **LiteBridge English**. Windows and Android only need their client. Enter the home hub address, then approve that specific request on the home Mac within one minute. Check the requesting IP in Tailscale. Deny unexpected prompts. Already registered devices on that hub keep their access. Retire any old hub and review its registered devices.
+1. Connect all devices to the same private Tailscale network. Limit TCP and UDP 18420 to your devices. Keep the host awake and signed in.
+2. **Windows host** — Extract the Windows package and run LiteBridge-Hub.exe. Keep this window open. For automatic start at login, put a shortcut in shell:startup. **Mac host** — Move LiteBridge Hub into Applications on an Apple Silicon Mac and open it. Use the LB Hub menu. Run only one hub.
+3. Use the host address shown in the console or LB Hub menu in every client, including the host computer if it should sync. Open the Windows client EXE, LiteBridge English on Mac, or the Android app. Connect one at a time. Check the device IP in Tailscale before approving on the host. On Windows, if there is no popup, type the displayed approval number into the hub console and press Enter within 55 seconds. Type NO to deny. If NEW REQUEST never appears, check Tailscale, the IP and the host firewall. Changing hosts requires pairing again. Existing devices on the same hub keep their access.
 4. Use **Pause sync** or **Resume sync** on the device you want to pause. Desktop clients start unpaused on launch. Android resumes after reboot and has a Quick Settings tile. Pause blocks sync on that device. It does not erase information already delivered. Android notification access is needed for automatic code copying. Verification codes are hidden in LiteBridge notifications. Original message previews are controlled by your phone.
 
-The bundled hub needs no separate Bun install. A command-line hub without a local approval helper rejects all new app enrollments. Use the menu bar app for pairing. The Mac client and the hub are separate apps. Install the hub on one Mac only.
+The bundled hub needs no separate Bun install. A command-line hub without a local approval helper rejects all new app enrollments. Run the Windows hub or Mac hub on one computer only.
 
 ## Security & privacy
 
