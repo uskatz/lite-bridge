@@ -6,14 +6,16 @@ This is an independent English fork of [hongmono/lite-bridge](https://github.com
 
 Open [English builds](https://github.com/uskatz/lite-bridge/actions/workflows/english.yml), select a successful run and download the artifact for your platform while signed in. Extract the ZIP. Open the Mac DMG, run the Windows EXE, or transfer the APK to your Android phone. These are test builds. The Windows executable is unsigned, the Mac build is signed locally, and the APK uses a temporary debug key. Android may require removing a previous build before installation, which deletes its local settings. There is no iPhone app.
 
-## Choose one hub
+## Welcome to LiteBridge
 
-1. Connect all devices to the same private Tailscale network. Limit TCP and UDP 18420 to your devices. Keep the host awake and signed in.
-2. **Windows host** — Extract the Windows package and run LiteBridge-Hub.exe. Keep this window open. For automatic start at login, put a shortcut in shell:startup. **Mac host** — Move LiteBridge Hub into Applications on an Apple Silicon Mac and open it. Use the LB Hub menu. Run only one hub.
-3. Use the host address shown in the console or LB Hub menu in every client, including the host computer if it should sync. Open the Windows client EXE, LiteBridge English on Mac, or the Android app. Connect one at a time. Check the device IP in Tailscale before approving on the host. On Windows, if there is no popup, type the displayed approval number into the hub console and press Enter within 55 seconds. Type NO to deny. If NEW REQUEST never appears, check Tailscale, the IP and the host firewall. Changing hosts requires pairing again. Existing devices on the same hub keep their access.
-4. Use **Pause sync** or **Resume sync** on the device you want to pause. Desktop clients start unpaused on launch. Android resumes after reboot and has a Quick Settings tile. Pause blocks sync on that device. It does not erase information already delivered. Android notification access is needed for automatic code copying. Verification codes are hidden in LiteBridge notifications. Original message previews are controlled by your phone.
+Each desktop download contains one app. Android is a client only. Quit the old standalone hub before upgrading and disable its old login shortcut. Use the same user account to keep existing device approvals.
 
-The bundled hub needs no separate Bun install. A command-line hub without a local approval helper rejects all new app enrollments. Run the Windows hub or Mac hub on one computer only.
+1. Connect all devices to the same private Tailscale network. Limit TCP and UDP 18420 to trusted devices.
+2. Open LiteBridge on the Windows PC or Apple Silicon Mac that stays awake and signed in. Choose **Host**. Keep the app running in the tray or menu bar. Select **Connect this PC** or **Connect this Mac** to sync the host’s clipboard and approve that request in the same app.
+3. Choose **Client** on other computers. On Android, enter the host address directly. Click **Connect** and check the host’s LiteBridge window. Compare the requesting IP in Tailscale before approving within 55 seconds. If no request arrives, check that Host is online and that the firewall allows the bundled engine on the Tailscale network. No port forwarding is needed.
+4. To switch roles, disconnect the local client under Hub, then choose **Change role**. Stopping the host interrupts all devices. A new host requires new approvals. Pausing a client only pauses sync on that device.
+
+The built-in engine starts automatically in Host mode. On Windows it runs from the current user’s local LiteBridgeHub folder. Android notification access is required to copy codes. LiteBridge hides verification codes in its own notifications.
 
 ## Security & privacy
 
@@ -52,7 +54,7 @@ The hub is the only server involved, and you run it. LiteBridge has no account o
 **Retention**
 
 - **Files are kept on the hub for 10 minutes.** After that the hub stops serving them, and a sweep that runs every minute deletes them. Received files stay in `~/Downloads/LiteBridge` on the Mac, and the Mac's download cache is pruned after 24 hours.
-- **OTP clipboard wipe after 60 seconds**, on Mac and Windows, if the clipboard still holds the code. The phone also puts the code on its own clipboard, marked sensitive, and does not clear it. On Windows the code is also kept out of clipboard history and cloud sync. The Mac shows the code in a notification banner, which stays in Notification Center like any other notification.
+- **OTP clipboard wipe after 60 seconds**, on Mac and Windows, if the clipboard still holds the code. The phone also puts the code on its own clipboard, marked sensitive, and does not clear it. On Windows the code is also kept out of clipboard history and cloud sync. LiteBridge hides code digits in its notification banners.
 - **What the Mac and Windows apps never send.** Anything copied while 1Password, Bitwarden, KeePassXC (and on Mac, the Passwords app; on Windows, KeePass) is in front, and anything marked concealed (`org.nspasteboard.ConcealedType` on Mac, excluded from clipboard history on Windows).
 
 ## How it compares
@@ -63,7 +65,7 @@ The hub is the only server involved, and you run it. LiteBridge has no account o
 
 | Part | Needs |
 | --- | --- |
-| Hub | Docker, or [Bun](https://bun.sh) 1.3 or later |
+| Hub | Windows x64 or Apple Silicon Mac with LiteBridge in Host mode |
 | Network | **[Tailscale](https://tailscale.com) is required.** Put the hub and every device on the same tailnet |
 | Mac | macOS 14 or later |
 | Windows | Windows 10 or later (64-bit) |
@@ -78,7 +80,7 @@ The hub is a single Bun program with no runtime dependencies. Its data directory
 - `tls.crt`, `tls.key`: the certificate the hub made on first start.
 - Files in transit, for up to 10 minutes.
 
-The hub can run anywhere on your tailnet: the Mac itself ([Quick start](#quick-start-run-the-hub-on-your-mac)), a home server, or a cloud VM.
+For advanced deployments, the standalone hub can run anywhere on your tailnet: the Mac itself ([Quick start](#quick-start-run-the-hub-on-your-mac)), a home server, or a cloud VM.
 
 ### With Docker
 
@@ -206,7 +208,7 @@ Android lets only the foreground app and the keyboard read the clipboard, so sen
 | Send text or an image, phone → Mac | With Shizuku, just copy. Otherwise use **Send to computer** in the share sheet, or the **Send clipboard** quick settings tile |
 | Send files, phone → Mac | **Send to computer** in the share sheet. Files land in `~/Downloads/LiteBridge` with a banner. Several files go as one zip. Images go to the Mac clipboard |
 | Get a verification code | Nothing to do. When the SMS or notification arrives, the code is on the Mac clipboard with a banner |
-| Turn LiteBridge on or off | Add the **LiteBridge** quick settings tile and tap it. The tile shows the connection state. Off stays off across reboots until you turn it back on |
+| Turn LiteBridge on or off | Add the **LiteBridge** quick settings tile and tap it. The tile shows the connection state. Sync resumes after reboot |
 | Start controlling the phone | Press the toggle shortcut (default ⌃⌥⌘L), or choose **Control (phone name)** in the menu bar. The Mac pointer freezes and a pointer appears on the phone. With several phones, each gets a menu item, and the one you pick becomes the shortcut's target |
 | Return to the Mac | Press the shortcut again, or press the left and right mouse buttons together. Sleep and screen lock also return control |
 
