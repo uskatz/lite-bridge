@@ -1,8 +1,35 @@
 import AppKit
 import ServiceManagement
 
-// Use the Tailscale client itself to avoid binding to another VPN or a LAN address.
+// Only accept a unique tunnel carrying both Tailscale address families.
+// The App Store CLI can be unavailable when a menu bar app starts at login.
+func tunnelAddress() -> String? {
+    var head: UnsafeMutablePointer<ifaddrs>?
+    guard getifaddrs(&head) == 0, let first = head else { return nil }
+    defer { freeifaddrs(first) }
+    var tunnels = Set<String>()
+    var ipv4 = [String: String]()
+    for node in sequence(first: first, next: { $0.pointee.ifa_next }) {
+        let entry = node.pointee
+        guard let address = entry.ifa_addr, entry.ifa_flags & UInt32(IFF_UP) != 0 else { continue }
+        let name = String(cString: entry.ifa_name)
+        guard name.hasPrefix("utun") else { continue }
+        var buffer = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+        guard getnameinfo(address, socklen_t(address.pointee.sa_len), &buffer,
+                          socklen_t(buffer.count), nil, 0, NI_NUMERICHOST) == 0 else { continue }
+        let ip = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        if ip.hasPrefix("fd7a:115c:a1e0:") { tunnels.insert(name) }
+        let parts = ip.split(separator: ".")
+        if parts.count == 4, parts[0] == "100", (64...127).contains(Int(parts[1]) ?? 0) {
+            ipv4[name] = ip
+        }
+    }
+    let candidates = tunnels.compactMap { ipv4[$0] }
+    return candidates.count == 1 ? candidates.first : nil
+}
+
 func tailscaleAddress() -> String? {
+    if let ip = tunnelAddress() { return ip }
     for path in ["/Applications/Tailscale.app/Contents/MacOS/Tailscale",
                  "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale"]
         where FileManager.default.isExecutableFile(atPath: path) {
