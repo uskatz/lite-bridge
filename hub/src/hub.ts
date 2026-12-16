@@ -17,7 +17,7 @@ export const IDLE_TIMEOUT_S = 360;
 const PENDING_TYPES = new Set<unknown>(["CLIP_TEXT", "CLIP_FILE_OFFER"]);
 
 /** `pending`: the device asked for the clipboard it missed while offline (`/v1/ws?pending=1`). */
-type Session = { device: Device; pending: boolean };
+type Session = { device: Device; pending: boolean; discardPending: boolean };
 type Socket = ServerWebSocket<Session>;
 
 export const CLOSE_REPLACED = 4000;
@@ -298,7 +298,7 @@ export function startHub({ hostname, port, store, tls, approve, log = console.lo
         if (request.method === "GET") return files.download(fileId);
         return new Response("method not allowed", { status: 405 });
       }
-      if (server.upgrade(request, { data: { device, pending: url.searchParams.get("pending") === "1" } })) return undefined;
+      if (server.upgrade(request, { data: { device, pending: url.searchParams.get("pending") === "1", discardPending: url.searchParams.get("resume") === "1" } })) return undefined;
       return new Response("websocket upgrade required", { status: 426 });
     },
     websocket: {
@@ -313,6 +313,7 @@ export function startHub({ hostname, port, store, tls, approve, log = console.lo
         log(`connected: ${device.id}`);
         announce();
         // A phone's short send-only connect leaves this off, so a stale clip never lands on top of its newer copy.
+        if (socket.data.discardPending) pending.delete(device.id);
         if (socket.data.pending) {
           pendingCapable.add(device.id);
           deliverPending(socket);
