@@ -652,7 +652,7 @@ impl SettingsWindow {
 
     fn hub_page(&mut self, ui: &mut egui::Ui, m: &Model) {
         let Some(link) = &m.link else {
-            footnote(ui, "Enter the Tailscale address, then approve on the home Mac within one minute.");
+            footnote(ui, "Enter the Tailscale address, then approve on the Windows PC or Mac running the hub within one minute.");
             ui.add_space(8.0);
             card(ui, |rows| {
                 rows.row("Hub address", Some("Default port 18420"), |ui| {
