@@ -3,6 +3,7 @@ package com.litebridge.android
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Protocol
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.IOException
@@ -45,6 +46,8 @@ object HubTls {
         return OkHttpClient.Builder()
             .sslSocketFactory(context.socketFactory, trust)
             .hostnameVerifier { _, _ -> true }
+            // Use the same HTTP transport for enrollment and the WebSocket upgrade.
+            .protocols(listOf(Protocol.HTTP_1_1))
             .connectTimeout(10, TimeUnit.SECONDS)
     }
 
@@ -55,6 +58,22 @@ object HubTls {
         .build()
 
     class EnrollException(message: String) : IOException(message)
+
+    internal fun connectionError(stage: String, failure: IOException): String {
+        val causes = generateSequence<Throwable>(failure) { it.cause }.take(8).toList()
+        val reason = when {
+            causes.any { it is WrongCertificate } -> "The host certificate changed. Verify the host before retrying."
+            causes.any { it is javax.net.ssl.SSLException } -> "Secure connection failed."
+            causes.any { it is java.net.UnknownHostException } -> "Name lookup failed. Try the host’s Tailscale IP."
+            causes.any { it is java.net.NoRouteToHostException } -> "No network route to the host."
+            causes.any { it is java.net.SocketTimeoutException || it is java.io.InterruptedIOException } -> "The host took too long to respond."
+            causes.any { it is java.net.ConnectException } -> "Could not open a connection to the host port."
+            else -> "Network request failed."
+        }
+        val root = causes.last()
+        val detail = root.message.orEmpty().lineSequence().firstOrNull().orEmpty().take(180)
+        return "$stage — $reason\n${root.javaClass.simpleName} $detail".trim()
+    }
 
     /** Asks the hub for a device token. Blocking; call off the main thread. */
     fun enroll(address: String, label: String, reached: () -> Unit = {}): HubAccount {
@@ -71,7 +90,7 @@ object HubTls {
         } catch (e: EnrollException) {
             throw e
         } catch (e: IOException) {
-            throw EnrollException("Cannot reach $base. Check that Host is running, Tailscale is connected on both devices and the firewall allows the hub.")
+            throw EnrollException(connectionError("Host check", e))
         }
         val pin = probe.seen ?: throw EnrollException("Could not verify the host certificate.")
         val trust = PinningTrustManager(pin)
@@ -82,7 +101,7 @@ object HubTls {
         val response = try {
             client.newCall(request).execute()
         } catch (e: IOException) {
-            throw EnrollException("Cannot reach the hub. Check Tailscale on both devices, the address and the host firewall.\n${e.message}")
+            throw EnrollException(connectionError("Device approval", e))
         }
         val reply = response.use {
             when (it.code) {
