@@ -3,6 +3,12 @@ package com.litebridge.android
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Call
+import okhttp3.EventListener
+import okhttp3.Handshake
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.URI
 import okhttp3.Protocol
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
@@ -40,10 +46,30 @@ object HubTls {
     fun fingerprint(certificate: X509Certificate): String =
         MessageDigest.getInstance("SHA-256").digest(certificate.encoded).joinToString("") { "%02x".format(it) }
 
-    private fun builder(trust: X509TrustManager): OkHttpClient.Builder {
+    private class HostCheck : EventListener() {
+        @Volatile var stage = "Preparing network connection"
+        override fun dnsStart(call: Call, domainName: String) { stage = "Looking up host" }
+        override fun connectStart(call: Call, inetSocketAddress: InetSocketAddress, proxy: Proxy) {
+            stage = "Opening TCP port ${inetSocketAddress.port} (${proxy.type()})"
+        }
+        override fun secureConnectStart(call: Call) { stage = "TLS handshake" }
+        override fun secureConnectEnd(call: Call, handshake: Handshake?) { stage = "Sending health request" }
+        override fun requestHeadersEnd(call: Call, request: Request) { stage = "Waiting for host response" }
+        override fun responseBodyStart(call: Call) { stage = "Reading host response" }
+    }
+
+    private fun builder(base: String, trust: X509TrustManager): OkHttpClient.Builder {
         val context = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }
         // The certificate names "LiteBridge hub", not the address; the pin is what identifies the hub.
         return OkHttpClient.Builder()
+            .apply {
+                // Route Tailscale IPv4 literals through Android's normal VPN routes, without an HTTP proxy.
+                val parts = URI(base).host.split('.').map { it.toIntOrNull() ?: -1 }
+                if (parts.size == 4 && parts[0] == 100 && parts[1] in 64..127 &&
+                    parts[2] in 0..255 && parts[3] in 0..255) {
+                    proxy(Proxy.NO_PROXY)
+                }
+            }
             .sslSocketFactory(context.socketFactory, trust)
             .hostnameVerifier { _, _ -> true }
             // Use the same HTTP transport for enrollment and the WebSocket upgrade.
@@ -52,7 +78,7 @@ object HubTls {
     }
 
     /** One client per account, shared by the WebSocket and file transfers. [HubLink] sets the ping interval. */
-    fun client(account: HubAccount): OkHttpClient = builder(PinningTrustManager(account.fingerprint))
+    fun client(account: HubAccount): OkHttpClient = builder(account.base, PinningTrustManager(account.fingerprint))
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
         .build()
@@ -79,10 +105,13 @@ object HubTls {
     fun enroll(address: String, label: String, reached: () -> Unit = {}): HubAccount {
         val base = Prefs.hubBase(address) ?: throw EnrollException("Enter the address shown in LiteBridge on your host. The port is optional.")
         val probe = PinningTrustManager(null)
-        val check = builder(probe).followRedirects(false).callTimeout(10, TimeUnit.SECONDS).build()
+        val progress = HostCheck()
+        val check = builder(base, probe).eventListener(progress).followRedirects(false)
+            .connectTimeout(15, TimeUnit.SECONDS).callTimeout(30, TimeUnit.SECONDS).build()
         try {
             check.newCall(Request.Builder().url("$base/health").build()).execute().use { response ->
-                val protocol = runCatching { JSONObject(response.peekBody(4096).string()).optInt("protocol") }.getOrNull()
+                val payload = response.peekBody(4096).string()
+                val protocol = runCatching { JSONObject(payload).optInt("protocol") }.getOrNull()
                 if (!response.isSuccessful || protocol != PROTOCOL) {
                     throw EnrollException("This address did not return a compatible LiteBridge hub. Check the address and port.")
                 }
@@ -90,11 +119,11 @@ object HubTls {
         } catch (e: EnrollException) {
             throw e
         } catch (e: IOException) {
-            throw EnrollException(connectionError("Host check", e))
+            throw EnrollException(connectionError(progress.stage, e))
         }
         val pin = probe.seen ?: throw EnrollException("Could not verify the host certificate.")
         val trust = PinningTrustManager(pin)
-        val client = builder(trust).followRedirects(false).readTimeout(75, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+        val client = builder(base, trust).followRedirects(false).readTimeout(75, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
         reached()
         val body = JSONObject().put("label", label).put("platform", "android").toString().toRequestBody("application/json".toMediaType())
         val request = Request.Builder().url("$base/v1/enroll").post(body).build()
